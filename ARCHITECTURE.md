@@ -1,0 +1,211 @@
+# Architecture
+
+How HealthGPS is put together, and why. For commands and rules see
+[CONTRIBUTING.md](CONTRIBUTING.md); for running and using it see [README.md](README.md).
+
+## The parts
+
+```
+                      browser
+                         |
+                 ui (Vite dev server)
+                 /api   |   /geoserver
+                  |              |
+                 api         geoserver ----.
+                  |              |          |
+                  '----- db -----'       keycloak
+                         |            (signs tokens; api and
+                     pipelines         geoserver check them)
+                  (worker; also
+                 configures geoserver)
+```
+
+| Service | What it does |
+|---|---|
+| `ui` | React and MapLibre, on the Vite dev server. The browser talks only to this origin; it proxies `/api` and `/geoserver`. |
+| `api` | FastAPI, everything under `/api`. Lists layers, finds features at a location, and takes an admin's requests to add or delete layers and their sources. |
+| `pipelines` | Background worker. Creates and fills data tables, and configures GeoServer. |
+| `db` | Postgres with PostGIS. Holds the layers, their data, and the worker's job queue. |
+| `geoserver` | Serves data tables as map images (WMS) and features (WFS), to the UI and to desktop GIS tools. |
+| `keycloak` | Sign-in server. Holds the accounts and issues the tokens the API and GeoServer check. |
+
+`api` and `pipelines` run from one Docker image and share one Python package, `models`.
+The three are installed side by side under one name, so they import as `healthgps.api`,
+`healthgps.models` and `healthgps.pipelines`.
+
+## Repository layout
+
+```
+compose.yml         the services
+Makefile            everyday commands
+pyproject.toml      uv workspace (models, api, pipelines) and lint settings
+docker/             the shared Python image
+db/                 Postgres + PostGIS image
+geoserver/          GeoServer image, with the extension that checks sign-in tokens
+keycloak/           sign-in settings (realm, clients, roles, the two accounts) and theme
+models/             shared Python package
+  alembic/            migrations
+  src/healthgps/models/
+    tables/           one file per table, holding only its declaration
+                      (layer.py, layer_source.py), and base.py (naming convention)
+    utils/            layer.py builds a layer's data table from its row and checks
+                      names and sources; db.py makes database connections
+api/                FastAPI application
+  src/healthgps/api/
+    routes/           one file per group of routes: layers.py, features.py, admin.py
+    main.py, schemas.py, auth.py, tasks.py (queues worker tasks)
+pipelines/          the worker
+  src/healthgps/pipelines/  tasks.py, load.py (CSV loader), geoserver.py (publisher)
+ui/                 React application
+data/               CSV files; data/uploads/ holds the ones uploaded through the API
+```
+
+## Layers
+
+A layer is one dataset on the map. Three things share its name (for example `efos`): a row
+in the `layers` table, a data table, and a GeoServer layer. Its data comes from any number
+of sources, each a CSV file with a row in `layer_sources`.
+
+### The `layers` table
+
+One row per layer. It says what the layer is, not where its data comes from.
+
+- **Settings:** title, description, public or private, the geometry type, the list of
+  text `columns` its data table has, which of them label a feature, and the style.
+- **Status,** written by the worker: `status` (`pending`, `ready`, `deleting`, or
+  `failed: ...` with the reason), the total row count, and when it was last published.
+
+The geometry type and the columns are fixed when the layer is added, so the data table
+never changes shape.
+
+### The `layer_sources` table
+
+One row per CSV file loaded into a layer. A layer has none, one or many.
+
+- **Settings:** the file, which of its columns hold the shape (longitude and latitude, or
+  one column of WKT) and the metric, and a `mapping` from the layer's columns to the
+  file's columns. Each source has its own mapping, so files with different headings can
+  feed the same layer. A layer column a source does not map stays empty for its rows.
+- **Status,** written by the worker: `status`, row count, and when it was loaded.
+
+### Data tables
+
+Each layer's data table is built from its row by `generate_layer_table()`
+([models/src/healthgps/models/utils/layer.py](models/src/healthgps/models/utils/layer.py)):
+
+| Column | Type | From |
+|---|---|---|
+| `id` | bigint identity | generated |
+| `source_id` | bigint, indexed | the `layer_sources` row the data row came from |
+| one per entry in the layer's `columns` | text | the CSV column the source maps to it |
+| `metric` | double precision | the source's metric column, if it has one |
+| `geom` | point, multi-line or multi-polygon, EPSG:4326, GiST-indexed | longitude and latitude, or a WKT column |
+
+Lines and polygons are stored in their multi form so one file can mix single and multi
+shapes.
+
+Data tables have no model class and no migration. Alembic manages the fixed tables
+(`layers`, `layer_sources`) and does not see data tables. This is what lets a layer be
+added while the app is running, without a code change.
+
+Because a layer's name and column names become SQL identifiers, `check_layer_names()`
+restricts them to lowercase letters, digits and underscores, and refuses the names of the
+app's own tables. `check_source_columns()` checks that a source maps only to its layer's
+columns and says where its shapes are.
+
+### The life of a layer
+
+1. **Add the layer.** An admin sends its settings to `POST /api/admin/managed-layers`. The
+   API checks them, inserts the row as `pending`, and queues the worker's `add_layer` task.
+2. **Publish.** The worker creates the empty data table and tells GeoServer which table to
+   serve, its title, its style (from the geometry type, shape, color and size), and who
+   may read it. The layer is now on the map with nothing in it.
+3. **Add a source.** An admin sends a CSV and its column choices to
+   `POST /api/admin/managed-layers/<name>/sources`. The API checks them against the layer,
+   saves the file to `data/uploads/<layer>_<source id>.csv`, inserts the source's row as
+   `pending`, and queues `load_source`.
+4. **Load.** The worker replaces that source's rows in the data table (those with its
+   `source_id`) with the CSV's rows, in one transaction. Rows with no usable shape are
+   skipped; a malformed shape fails the load. Other sources' rows are untouched. This
+   repeats for each source, one at a time.
+5. **Display.** The UI asks the API for the published layers and draws each as map tiles
+   from GeoServer. A click asks the API for the features at that location. For a
+   signed-in user each layer has a download button, which fetches the layer's rows as CSV
+   from GeoServer (WFS).
+6. **Change.** `PATCH /api/admin/managed-layers/<name>` changes a layer's title,
+   description, access or style, and queues `publish_layer` to pass the change on to
+   GeoServer.
+7. **Delete.** Deleting a source removes its rows, its uploaded file and its row. Deleting
+   a layer hides it at once, then removes the GeoServer layer, the data table, every
+   source and its file, and the row.
+
+GeoServer reads data live, so loading or removing a source needs no re-publish. A change
+to a layer's title, style or access does.
+
+## The worker
+
+`pipelines` is a [Procrastinate](https://procrastinate.readthedocs.io) worker. Its job
+queue is a set of tables in Postgres, so there is no separate message broker.
+
+- **How it knows to run.** Queuing a task adds a row to the queue. Postgres notifies the
+  worker, which also checks the queue every few seconds. The API queues tasks by name
+  (`api/src/healthgps/api/tasks.py`) and does not import the worker's code; `make load`
+  and the other make targets queue them from the command line.
+- **Tasks** (`pipelines/src/healthgps/pipelines/tasks.py`): `add_layer` creates a new
+  layer's table and publishes it; `load_source` loads one source; `delete_source` and
+  `delete_layer` remove one. `publish_layer` and `load_csv` redo a step for one layer or
+  all.
+- **`startup`** runs every time the worker starts: apply migrations, publish every
+  layer, load every source that has never been loaded. It is safe to repeat, and it is the
+  safety net for a job lost to a crash. A layer or source that fails does not hold up the
+  others.
+- **Failures** are written to the `status` of the layer or source concerned, where the
+  Layers page shows them.
+
+## Sign-in and access
+
+Sign-in is standard OpenID Connect. Keycloak is the local provider.
+
+1. The UI opens Keycloak's sign-in page. Keycloak checks the password and hands the UI a
+   signed token.
+2. The UI sends the token with API calls that need it, and with map tile requests for
+   private layers.
+3. The API and GeoServer each verify the token's signature against Keycloak's public keys
+   and read the user's roles from its `roles` claim. Neither sees a password.
+
+There are two roles. Everyone who signs in is a `researcher`; an `admin` can also manage
+layers.
+
+A layer is public or private (`layers.is_public`). Two places enforce it, from the same
+token:
+
+- **The API** leaves private layers out of `/api/layers` and `/api/features` for a caller
+  with no valid token. Admin routes answer 403 to anyone who is not an admin.
+- **GeoServer** gets a rule for each private layer, written when the layer is published,
+  that only the two roles may read it. This covers map tiles, legends and downloads. To
+  anyone else GeoServer answers as if the layer did not exist.
+
+## Decisions
+
+- **A layer and its sources are separate.** A layer can exist before it has data, grow
+  file by file, and lose one bad file without losing the rest. Each source keeps its own
+  mapping, so the files need not share headings.
+- **Layers are rows, not files or code.** An admin must be able to add one on a deployed
+  server, where the source tree cannot be changed. So a layer's whole definition is in the
+  database, and its table is created at run time.
+- **Data tables are outside Alembic.** The cost is that Alembic cannot check them. The
+  rule that contains this: `generate_layer_table()` is the only place that says what a
+  data table looks like.
+- **The job queue is in Postgres.** One less service, and queuing a job can sit next to
+  the database change that calls for it.
+- **GeoServer is configured only by the worker.** Its settings can be rebuilt from the
+  `layers` table at any time, and nothing depends on clicks in its admin console.
+- **Sign-in is provider-neutral.** The UI and API speak OpenID Connect and hold no
+  Keycloak-specific code, so another way of signing in (Microsoft, for example) is a
+  Keycloak setting.
+- **Access is enforced where data leaves,** in the API and in GeoServer. The UI hiding
+  something is not access control.
+- **`compose.yml` holds only long-running services.** One-time setup is in the `startup`
+  task, which runs on every worker start.
+- **It is boilerplate.** Things are named after what they are, and nothing is added for a
+  need that does not exist yet.

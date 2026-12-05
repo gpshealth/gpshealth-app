@@ -1,0 +1,715 @@
+:root {
+  --nav-height: 56px;
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --text: #1b2430;
+  --muted: #5b6676;
+  --border: #d9dee6;
+  --accent: #0b5cab;
+  --accent-contrast: #ffffff;
+  --danger: #a4262c;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+}
+
+h1 {
+  margin: 0 0 0.25rem;
+  font-size: 1.6rem;
+}
+
+/* Navigation bar */
+
+.navbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: var(--nav-height);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.navbar-brand {
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.navbar-version {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.navbar-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.navbar-menu {
+  position: relative;
+}
+
+/* "Log in" is a button, drawn like the links in the other dropdown. */
+button.navbar-link {
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.account-details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+}
+
+.account-details dt {
+  color: var(--muted);
+}
+
+.account-details dd {
+  margin: 0;
+}
+
+.account-permissions {
+  margin-bottom: 0;
+}
+
+.account-permissions + ul {
+  margin-top: 4px;
+}
+
+.navbar-toggle,
+.map-expand,
+.button {
+  font: inherit;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.navbar-toggle {
+  display: flex;
+  align-items: center;
+  padding: 8px;
+}
+
+/* Bootstrap Icons inside buttons */
+.navbar-toggle .bi,
+.map-expand .bi {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.navbar-toggle:hover,
+.map-expand:hover {
+  border-color: var(--accent);
+}
+
+.navbar-dropdown {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  min-width: 160px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+}
+
+.navbar-link {
+  padding: 8px 10px;
+  border-radius: 5px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.navbar-link:hover {
+  background: var(--bg);
+}
+
+.navbar-link.active {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Pages */
+
+.page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px 16px 32px;
+}
+
+.page-narrow {
+  max-width: 640px;
+}
+
+.lead {
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+
+.note {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.button-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+/* Tables (admin page) */
+
+.table-scroll {
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.table th,
+.table td {
+  padding: 8px 12px;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.table th {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.table .number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  vertical-align: baseline;
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* Map */
+
+.map-frame {
+  position: relative;
+  height: 60vh;
+  min-height: 360px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+/* Expanded: fills the window below the navigation bar. */
+.map-frame-expanded {
+  position: fixed;
+  inset: var(--nav-height) 0 0 0;
+  z-index: 20;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+}
+
+.map-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.map-expand {
+  display: flex;
+  align-items: center;
+  padding: 8px;
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 15%);
+}
+
+.layer-panel {
+  position: absolute;
+  right: 10px;
+  top: 58px;
+  z-index: 2;
+  max-width: min(320px, calc(100% - 20px));
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 15%);
+  font-size: 0.9rem;
+}
+
+/* Collapsed: just the icon button, the same size as the expand button above it. */
+.layer-panel-collapsed {
+  padding: 0;
+}
+
+.layer-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.layer-toggle .bi {
+  font-size: 1.15rem;
+  line-height: 1;
+  color: var(--text);
+}
+
+.layer-toggle:hover {
+  color: var(--accent);
+}
+
+.layer-panel-collapsed .layer-toggle {
+  margin: 0;
+  padding: 8px;
+}
+
+.layer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+}
+
+/* The part of a row that shows or hides the layer when clicked. */
+.layer-row-label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.layer-download {
+  flex: none;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.copy-button {
+  margin-left: 4px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.copy-button:hover {
+  color: inherit;
+}
+
+.layer-download:hover {
+  color: inherit;
+}
+
+.layer-download:disabled {
+  cursor: progress;
+}
+
+.layer-name {
+  flex: 1;
+}
+
+.layer-count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.layer-error {
+  margin: 0;
+  color: var(--danger);
+}
+
+.layer-empty {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* Popups */
+
+.popup {
+  max-height: 180px;
+  overflow-y: auto;
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+.popup-item + .popup-item {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.popup-type {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+/* Lock shown beside a private layer's name. */
+.layer-private {
+  margin-left: 0.35rem;
+  opacity: 0.7;
+}
+
+/* Holds the legend's place until a private layer's image has been fetched. */
+.layer-legend-empty {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+}
+
+/* Forms (Layers page) */
+
+.form {
+  margin-top: 32px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.form h2 {
+  margin: 0 0 12px;
+  font-size: 1.1rem;
+}
+
+.field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+
+.field-row .field {
+  flex: 1 1 180px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.field > span,
+.field > legend {
+  padding: 0;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.field small {
+  color: var(--muted);
+}
+
+.field input:not([type="checkbox"]):not([type="color"]),
+.field select {
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.field-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+
+.button-small {
+  padding: 3px 10px;
+  font-size: 0.85rem;
+}
+
+.status-failed {
+  color: var(--danger);
+  white-space: normal;
+}
+
+.field-row .field-wide {
+  flex: 3 1 320px;
+}
+
+.form-inline {
+  margin-top: 12px;
+}
+
+.form-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+/* A layer and its sources (admin page) */
+
+.card {
+  margin: 0 0 16px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 4px;
+}
+
+/* The card's title: click it to open or close the card. */
+.card-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.card-title {
+  font-size: 1.1rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.card h2 {
+  margin: 0 0 4px;
+  font-size: 1.1rem;
+}
+
+.card .note {
+  margin: 0 0 6px;
+}
+
+.card .table-scroll {
+  margin: 8px 0 12px;
+}
+
+.table .table-action {
+  text-align: right;
+}
+
+/* Tags: a layer's columns */
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.tag button {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.tag button:hover {
+  color: var(--danger);
+}
+
+.tag-more {
+  color: var(--muted);
+  cursor: pointer;
+}
+
+/* One line of tags on a closed card; every tag on an open one. */
+.tag-line {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 10px;
+  overflow: hidden;
+}
+
+.tag-line-open {
+  flex-wrap: wrap;
+}
+
+/* A text box that holds tags followed by what is being typed. */
+.tag-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.field .tag-input input:not([type="checkbox"]):not([type="color"]) {
+  flex: 1 1 120px;
+  min-width: 0;
+  padding: 2px 0;
+  border: 0;
+  outline: 0;
+}
+
+/* On/off switch */
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.toggle input {
+  position: absolute;
+  opacity: 0;
+}
+
+.toggle-track {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--border);
+  transition: background 0.15s;
+}
+
+.toggle-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--surface);
+  transition: transform 0.15s;
+}
+
+.toggle input:checked + .toggle-track {
+  background: var(--accent);
+}
+
+.toggle input:checked + .toggle-track::after {
+  transform: translateX(16px);
+}
+
+.toggle input:focus-visible + .toggle-track {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Trashcan; its label shows on hover or keyboard focus. */
+
+.delete-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 1.15rem;
+  cursor: pointer;
+}
+
+.delete-button-small {
+  font-size: 0.95rem;
+}
+
+.delete-button-label {
+  font-size: 0.85rem;
+  visibility: hidden;
+}
+
+.delete-button:hover .delete-button-label,
+.delete-button:focus-visible .delete-button-label {
+  visibility: visible;
+}
+
+.delete-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}

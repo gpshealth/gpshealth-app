@@ -1,0 +1,85 @@
+/* Makes Keycloak's sign-in pages match the HealthGPS app.
+   The values mirror the variables at the top of ui/src/styles.css; keep the two in step. */
+
+:root {
+  --hg-bg: #f6f7f9;
+  --hg-surface: #ffffff;
+  --hg-text: #1b2430;
+  --hg-muted: #5b6676;
+  --hg-border: #d9dee6;
+  --hg-accent: #0b5cab;
+  --hg-accent-dark: #094a8a;
+  --hg-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  /* Keycloak's pages are built with PatternFly; these are its own settings. */
+  --pf-v5-global--primary-color--100: var(--hg-accent);
+  --pf-v5-global--primary-color--200: var(--hg-accent-dark);
+  --pf-v5-global--link--Color: var(--hg-accent);
+  --pf-v5-global--link--Color--hover: var(--hg-accent-dark);
+  --pf-v5-global--FontFamily--text: var(--hg-font);
+  --pf-v5-global--FontFamily--heading: var(--hg-font);
+  --pf-v5-global--Color--100: var(--hg-text);
+}
+
+/* Page background: the app's plain light grey instead of the dark image. */
+html,
+body#keycloak-bg,
+.pf-v5-c-login {
+  background: var(--hg-bg) !important;
+  font-family: var(--hg-font);
+  color: var(--hg-text);
+}
+
+/* Header: the app's name, styled like the nav bar brand. */
+.pf-v5-c-login__header {
+  padding-bottom: 16px;
+}
+
+#kc-header-wrapper,
+#kc-header-wrapper * {
+  color: var(--hg-text) !important;
+  font-family: var(--hg-font);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* The white card holding the form. */
+.pf-v5-c-login__main {
+  background: var(--hg-surface);
+  /* !important replaces the standard theme's thick coloured top edge. */
+  border: 1px solid var(--hg-border) !important;
+  border-radius: 8px;
+  box-shadow: none;
+  margin: 0 16px;
+}
+
+#kc-page-title {
+  font-family: var(--hg-font);
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--hg-text);
+}
+
+.pf-v5-c-form__label-text {
+  font-weight: 600;
+}
+
+/* Buttons: same shape and colour as the app's primary button. */
+.pf-v5-c-button {
+  border-radius: 6px;
+  font-family: var(--hg-font);
+}
+
+.pf-v5-c-button.pf-m-primary {
+  --pf-v5-c-button--m-primary--BackgroundColor: var(--hg-accent);
+  --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--hg-accent-dark);
+  --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--hg-accent-dark);
+  --pf-v5-c-button--m-primary--active--BackgroundColor: var(--hg-accent-dark);
+}
+
+/* The standard theme draws a thick coloured edge above the title; the app has none. */
+.pf-v5-c-login__main-header {
+  border-top: 0;
+}

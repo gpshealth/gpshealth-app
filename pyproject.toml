@@ -1,0 +1,13 @@
+[tool.uv.workspace]
+members = ["models", "api", "pipelines"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "TID252"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+# Imports name the whole path (`from healthgps.api.auth import ...`), never `from . import`.
+ban-relative-imports = "all"

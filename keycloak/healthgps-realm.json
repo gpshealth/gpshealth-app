@@ -1,0 +1,155 @@
+{
+  "realm": "healthgps",
+  "displayName": "HealthGPS",
+  "displayNameHtml": "HealthGPS",
+  "loginTheme": "healthgps",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationEmailAsUsername": false,
+  "roles": {
+    "realm": [
+      {
+        "name": "admin",
+        "description": "Can manage layers."
+      },
+      {
+        "name": "researcher",
+        "description": "Can see private layers and download data."
+      },
+      {
+        "name": "default-roles-healthgps",
+        "description": "Given to every account, so everyone who signs in is a researcher.",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "researcher"
+          ]
+        }
+      }
+    ]
+  },
+  "defaultRole": {
+    "name": "default-roles-healthgps"
+  },
+  "clients": [
+    {
+      "clientId": "healthgps-ui",
+      "name": "HealthGPS web app",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:5173/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5173"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "healthgps-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "roles",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "healthgps-desktop",
+      "name": "HealthGPS desktop GIS tools",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://127.0.0.1:7070/*",
+        "http://localhost:7070/*"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "healthgps-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "roles",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "${ADMIN_USERNAME}",
+      "enabled": true,
+      "email": "admin@healthgps.local",
+      "emailVerified": true,
+      "firstName": "HealthGPS",
+      "lastName": "Admin",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ADMIN_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "admin"
+      ]
+    },
+    {
+      "username": "${RESEARCHER_USERNAME}",
+      "enabled": true,
+      "email": "researcher@healthgps.local",
+      "emailVerified": true,
+      "firstName": "HealthGPS",
+      "lastName": "Researcher",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${RESEARCHER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "researcher"
+      ]
+    }
+  ]
+}
