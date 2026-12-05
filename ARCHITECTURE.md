@@ -6,28 +6,29 @@ How HealthGPS is put together, and why. For commands and rules see
 ## The parts
 
 ```
-                      browser
-                         |
-                 ui (Vite dev server)
-                 /api   |   /geoserver
-                  |              |
-                 api         geoserver ----.
-                  |              |          |
-                  '----- db -----'       keycloak
-                         |            (signs tokens; api and
-                     pipelines         geoserver check them)
-                  (worker; also
-                 configures geoserver)
+                         browser
+                            |
+                          proxy
+            /api      /geoserver    /auth         /
+              |            |           |          |
+             api       geoserver    keycloak    ui (Vite dev server)
+              |            |      (signs tokens; api and
+              '--- db -----'       geoserver check them)
+                    |
+                pipelines
+              (worker; also
+           configures geoserver)
 ```
 
 | Service | What it does |
 |---|---|
-| `ui` | React and MapLibre, on the Vite dev server. The browser talks only to this origin; it proxies `/api` and `/geoserver`. |
+| `proxy` | nginx: the one address the browser uses (`PUBLIC_URL`). Sends `/api`, `/geoserver` and `/auth` to those services and everything else to the UI, without rewriting the paths. The other services publish no ports of their own, except the database. |
+| `ui` | React and MapLibre, on the Vite dev server. Its dev server also proxies `/api` and `/geoserver`, for when it is reached without the proxy. |
 | `api` | FastAPI, everything under `/api`. Lists layers, finds features at a location, and takes an admin's requests to add or delete layers and their sources. |
 | `pipelines` | Background worker. Creates and fills data tables, and configures GeoServer. |
 | `db` | Postgres with PostGIS. Holds the layers, their data, and the worker's job queue. |
 | `geoserver` | Serves data tables as map images (WMS) and features (WFS), to the UI and to desktop GIS tools. |
-| `keycloak` | Sign-in server. Holds the accounts and issues the tokens the API and GeoServer check. |
+| `keycloak` | Sign-in server, under `/auth`. Holds the accounts and issues the tokens the API and GeoServer check. |
 
 `api` and `pipelines` run from one Docker image and share one Python package, `models`.
 The three are installed side by side under one name, so they import as `healthgps.api`,
@@ -43,6 +44,7 @@ docker/             the shared Python image
 db/                 Postgres + PostGIS image
 geoserver/          GeoServer image, with the extension that checks sign-in tokens
 keycloak/           sign-in settings (realm, clients, roles, the two accounts) and theme
+proxy/              nginx.conf: which path goes to which service
 models/             shared Python package
   alembic/            migrations
   src/healthgps/models/
@@ -166,6 +168,12 @@ queue is a set of tables in Postgres, so there is no separate message broker.
 
 Sign-in is standard OpenID Connect. Keycloak is the local provider.
 
+A token names the address it was issued at (its issuer), and the API and GeoServer only
+accept that one. The browser reaches Keycloak at `PUBLIC_URL/auth` through the proxy, which
+tells Keycloak the address the browser used, so `PUBLIC_URL` is also what makes the issuer.
+The API and GeoServer fetch Keycloak's keys over Docker's own network, at
+`http://keycloak:8080/auth`.
+
 1. The UI opens Keycloak's sign-in page. Keycloak checks the password and hands the UI a
    signed token.
 2. The UI sends the token with API calls that need it, and with map tile requests for
@@ -205,6 +213,10 @@ token:
   Keycloak setting.
 - **Access is enforced where data leaves,** in the API and in GeoServer. The UI hiding
   something is not access control.
+- **One address for the browser.** The proxy puts every service behind `PUBLIC_URL`, so a
+  server needs one open port, and the addresses that the app gives out (sign-in, WMS)
+  all come from one setting. Each service keeps its own path prefix, so the proxy rewrites
+  nothing.
 - **`compose.yml` holds only long-running services.** One-time setup is in the `startup`
   task, which runs on every worker start.
 - **It is boilerplate.** Things are named after what they are, and nothing is added for a

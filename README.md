@@ -26,16 +26,28 @@ After services are running, open:
 
 | What | URL |
 |---|---|
-| Map UI | http://localhost:5173 |
-| API docs | http://localhost:8000/api/docs |
-| GeoServer admin | http://localhost:8080/geoserver (admin / geoserver) |
-| Keycloak admin | http://localhost:8081 (admin / admin) |
+| Map UI | http://localhost |
+| API docs | http://localhost/api/docs |
+| GeoServer admin | http://localhost/geoserver (admin / geoserver) |
+| Keycloak admin | http://localhost/auth/admin (admin / admin) |
 | App sign-in | admin / admin, or researcher / researcher |
-| WMS for QGIS / ArcGIS | http://localhost:8080/geoserver/healthgps/wms |
+| WMS for QGIS / ArcGIS | http://localhost/geoserver/healthgps/wms |
 | Postgres | localhost:5432 (healthgps / healthgps) |
+
+Everything but Postgres is behind one address, served by the `proxy` service (nginx) on
+port 80: the map at `/`, the API at `/api`, GeoServer at `/geoserver` and Keycloak at
+`/auth`.
 
 No `.env` file is needed; copy [.env.example](.env.example) to `.env` to change ports or
 passwords.
+
+### On a server
+
+Set `PUBLIC_URL` in `.env` to the address a browser uses to reach the server, for example
+`http://192.168.50.76`, then run `make up`. Every other address the app gives out comes
+from it. If port 80 is taken, set `PROXY_PORT` and put the same port in `PUBLIC_URL`
+(`http://192.168.50.76:8088`). Only that one port needs to be reachable from other
+computers.
 
 ## Layers
 
@@ -97,7 +109,7 @@ are skipped. The map shows the rest, across the United States.
 
 The same steps are available without the page: `POST /api/admin/managed-layers` and
 `POST /api/admin/managed-layers/<name>/sources` (see `NewLayer` and `NewSource` in the
-[API docs](http://localhost:8000/api/docs)), or rows inserted into `layers` and
+[API docs](http://localhost/api/docs)), or rows inserted into `layers` and
 `layer_sources` followed by `make add-layer` and `make load-source`.
 
 ### Change or delete
@@ -140,11 +152,11 @@ from `.env` (`ADMIN_USERNAME`, `ADMIN_PASSWORD`, `RESEARCHER_USERNAME`,
 `RESEARCHER_PASSWORD`); the defaults are admin / admin and researcher / researcher. To
 change them, edit `.env` and run `make up`.
 
-Keycloak only lets one address sign in: `UI_URL` in `.env`, which is
-`http://localhost:5173` unless you change it. Opened at any other address, the site
+Keycloak only lets one address sign in: `PUBLIC_URL` in `.env`, which is
+`http://localhost` unless you change it. Opened at any other address, the site
 shows the public layers but logging in fails.
 
-Accounts added later in the Keycloak console (http://localhost:8081, a separate login:
+Accounts added later in the Keycloak console (http://localhost/auth/admin, a separate login:
 `KEYCLOAK_ADMIN_USER` / `KEYCLOAK_ADMIN_PASSWORD`) are researchers. Use an account's first
 and last name to say who it was made for; the Account page shows them as its Name. To
 make one an admin:
@@ -161,15 +173,16 @@ OAuth2 with:
 | Setting | Value |
 |---|---|
 | Grant flow | Authorization Code with PKCE |
-| Request URL | `http://localhost:8081/realms/healthgps/protocol/openid-connect/auth` |
-| Token URL | `http://localhost:8081/realms/healthgps/protocol/openid-connect/token` |
+| Request URL | `http://localhost/auth/realms/healthgps/protocol/openid-connect/auth` |
+| Token URL | `http://localhost/auth/realms/healthgps/protocol/openid-connect/token` |
 | Client ID | `healthgps-desktop` |
 | Scope | `openid` |
 | Redirect | `http://127.0.0.1:7070/` (the QGIS default) |
 
 Then use that configuration on a WMS or WFS connection to
-`http://localhost:8080/geoserver/healthgps/wms`. QGIS opens the sign-in page in a browser
-the first time.
+`http://localhost/geoserver/healthgps/wms`. QGIS opens the sign-in page in a browser
+the first time. On a server, put `PUBLIC_URL` in place of `http://localhost` in these
+addresses.
 
 A tool that can only send a username and password with each request, as ArcGIS Pro does
 for WMS, cannot use these accounts: GeoServer checks tokens, not passwords. Public layers

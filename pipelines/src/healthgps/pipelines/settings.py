@@ -26,14 +26,14 @@ class PipelinesSettings(BaseSettings):
     # Sign-in: the same provider settings the API uses. GeoServer checks the same tokens.
     # Its settings form also requires the client ID and the two URLs, although it never
     # signs anyone in itself.
-    oidc_jwks_url: str = "http://keycloak:8080/realms/healthgps/protocol/openid-connect/certs"
+    oidc_jwks_url: str = "http://keycloak:8080/auth/realms/healthgps/protocol/openid-connect/certs"
     oidc_audience: str = "healthgps-api"
     oidc_roles_claim: str = "roles"
     oidc_client_id: str = "healthgps-ui"
     oidc_authorization_url: str = (
-        "http://localhost:8081/realms/healthgps/protocol/openid-connect/auth"
+        "http://localhost/auth/realms/healthgps/protocol/openid-connect/auth"
     )
-    oidc_token_url: str = "http://keycloak:8080/realms/healthgps/protocol/openid-connect/token"
+    oidc_token_url: str = "http://keycloak:8080/auth/realms/healthgps/protocol/openid-connect/token"
 
 
 pipelines_settings = PipelinesSettings()

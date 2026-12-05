@@ -3,6 +3,8 @@ name: healthgps
 # Only long-running services live here. One-time setup (database migrations, loading data,
 # publishing GeoServer layers) is done by `make init`.
 # Every variable has a default, so the stack starts without a .env file.
+# The browser reaches everything through `proxy`, at PUBLIC_URL; the other services publish
+# no ports of their own except the database.
 
 x-postgres-env: &postgres-env
   POSTGRES_HOST: db
@@ -22,17 +24,17 @@ x-geoserver-env: &geoserver-env
 # (Microsoft, for example) can be added in Keycloak later without changing the app.
 x-auth-env: &auth-env
   # Must match the "iss" value in tokens: the address the browser uses to reach Keycloak.
-  OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:8081/realms/healthgps}
+  OIDC_ISSUER: ${OIDC_ISSUER:-${PUBLIC_URL:-http://localhost}/auth/realms/healthgps}
   # Where the API fetches Keycloak's public signing keys (reached from inside Docker).
-  OIDC_JWKS_URL: ${OIDC_JWKS_URL:-http://keycloak:8080/realms/healthgps/protocol/openid-connect/certs}
+  OIDC_JWKS_URL: ${OIDC_JWKS_URL:-http://keycloak:8080/auth/realms/healthgps/protocol/openid-connect/certs}
   OIDC_AUDIENCE: ${OIDC_AUDIENCE:-healthgps-api}
   # The token claim that lists the user's roles ("admin", "researcher").
   OIDC_ROLES_CLAIM: ${OIDC_ROLES_CLAIM:-roles}
   # GeoServer checks the same tokens. Its settings form also requires these three,
   # although it never signs anyone in itself.
   OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-healthgps-ui}
-  OIDC_AUTHORIZATION_URL: ${OIDC_AUTHORIZATION_URL:-http://localhost:8081/realms/healthgps/protocol/openid-connect/auth}
-  OIDC_TOKEN_URL: ${OIDC_TOKEN_URL:-http://keycloak:8080/realms/healthgps/protocol/openid-connect/token}
+  OIDC_AUTHORIZATION_URL: ${OIDC_AUTHORIZATION_URL:-${PUBLIC_URL:-http://localhost}/auth/realms/healthgps/protocol/openid-connect/auth}
+  OIDC_TOKEN_URL: ${OIDC_TOKEN_URL:-http://keycloak:8080/auth/realms/healthgps/protocol/openid-connect/token}
 
 # The API and the pipelines worker share one image. Source is bind-mounted, so code edits
 # apply without a rebuild.
@@ -49,6 +51,20 @@ x-python: &python
     - ./data/uploads:/data/uploads
 
 services:
+  # The one address the browser uses: /api, /geoserver and /auth go to those services,
+  # everything else to the UI. The routes are in proxy/nginx.conf.
+  proxy:
+    image: nginx:1.30-alpine
+    volumes:
+      - ./proxy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "${PROXY_PORT:-80}:80"
+    depends_on:
+      - ui
+      - api
+      - geoserver
+      - keycloak
+
   db:
     build: ./db
     environment:
@@ -70,10 +86,11 @@ services:
     environment:
       <<: *geoserver-env
       SKIP_DEMO_DATA: "true"
+      # GeoServer's public address, behind the proxy. Its WMS and WFS answers name this
+      # address, so desktop GIS tools are sent back through the proxy too.
+      PROXY_BASE_URL: ${PUBLIC_URL:-http://localhost}/geoserver
     volumes:
       - geoserver_data:/opt/geoserver_data
-    ports:
-      - "${GEOSERVER_PORT:-8080}:8080"
     depends_on:
       db:
         condition: service_healthy
@@ -87,8 +104,6 @@ services:
     command: >
       uvicorn healthgps.api.main:app --host 0.0.0.0 --port 8000
       --reload --reload-dir /app/api/src --reload-dir /app/models/src
-    ports:
-      - "${API_PORT:-8000}:8000"
     depends_on:
       db:
         condition: service_healthy
@@ -113,38 +128,38 @@ services:
     image: quay.io/keycloak/keycloak:26.8.2
     command: start-dev --import-realm
     environment:
+      # Served under /auth, behind the proxy, which says which address the browser used.
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_PROXY_HEADERS: xforwarded
       # The app's two logins (filled into the realm file's ${...} placeholders).
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin}
       RESEARCHER_USERNAME: ${RESEARCHER_USERNAME:-researcher}
       RESEARCHER_PASSWORD: ${RESEARCHER_PASSWORD:-researcher}
       # The site's address, the only one allowed to sign in (also a ${...} placeholder).
-      UI_URL: ${UI_URL:-http://localhost:5173}
-      # Separate login for Keycloak's own settings console at http://localhost:8081.
+      UI_URL: ${PUBLIC_URL:-http://localhost}
+      # Separate login for Keycloak's own settings console, at PUBLIC_URL/auth/admin.
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
     volumes:
       - ./keycloak/healthgps-realm.json:/opt/keycloak/data/import/healthgps-realm.json:ro
       - ./keycloak/themes/healthgps:/opt/keycloak/themes/healthgps:ro
-    ports:
-      - "${KEYCLOAK_PORT:-8081}:8080"
 
   ui:
     build: ./ui
     environment:
       # Sign-in settings for the browser (public values, no secrets).
-      VITE_OIDC_AUTHORITY: ${OIDC_ISSUER:-http://localhost:8081/realms/healthgps}
+      VITE_OIDC_AUTHORITY: ${OIDC_ISSUER:-${PUBLIC_URL:-http://localhost}/auth/realms/healthgps}
       VITE_OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-healthgps-ui}
       # The WMS address the map page shows, for desktop GIS tools.
-      VITE_WMS_URL: ${WMS_URL:-http://localhost:8080/geoserver/healthgps/wms}
-      # The Vite dev server proxies these, so the browser only ever talks to one origin.
+      VITE_WMS_URL: ${PUBLIC_URL:-http://localhost}/geoserver/${GEOSERVER_WORKSPACE:-healthgps}/wms
+      # The proxy sends /api and /geoserver straight to those services. The Vite dev server
+      # proxies them as well, for when it is reached without the proxy.
       API_PROXY_TARGET: http://api:8000
       GEOSERVER_PROXY_TARGET: http://geoserver:8080
     volumes:
       - ./ui:/app
       - ui_node_modules:/app/node_modules
-    ports:
-      - "${UI_PORT:-5173}:5173"
     depends_on:
       - api
       - geoserver

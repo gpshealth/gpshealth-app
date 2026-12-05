@@ -10,8 +10,8 @@ class ApiSettings(BaseSettings):
 
     # The OpenID Connect provider that issues the JWTs we accept. The issuer URL is
     # in the `iss` claim of the token, and is used to fetch the provider's public signing keys.
-    oidc_issuer: str = "http://localhost:8081/realms/healthgps"
-    oidc_jwks_url: str = "http://keycloak:8080/realms/healthgps/protocol/openid-connect/certs"
+    oidc_issuer: str = "http://localhost/auth/realms/healthgps"
+    oidc_jwks_url: str = "http://keycloak:8080/auth/realms/healthgps/protocol/openid-connect/certs"
     oidc_audience: str = "healthgps-api"
     oidc_roles_claim: str = "roles"
     # The signing algorithms we accept on a token.
