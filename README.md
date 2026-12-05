@@ -140,6 +140,10 @@ from `.env` (`ADMIN_USERNAME`, `ADMIN_PASSWORD`, `RESEARCHER_USERNAME`,
 `RESEARCHER_PASSWORD`); the defaults are admin / admin and researcher / researcher. To
 change them, edit `.env` and run `make up`.
 
+Keycloak only lets one address sign in: `UI_URL` in `.env`, which is
+`http://localhost:5173` unless you change it. Opened at any other address, the site
+shows the public layers but logging in fails.
+
 Accounts added later in the Keycloak console (http://localhost:8081, a separate login:
 `KEYCLOAK_ADMIN_USER` / `KEYCLOAK_ADMIN_PASSWORD`) are researchers. Use an account's first
 and last name to say who it was made for; the Account page shows them as its Name. To

@@ -69,9 +69,12 @@ export function useCurrentUser() {
           popupAbortOnClose: true,
         })
         .catch((cause: Error) => {
-          if (/popup/i.test(cause.message) && !/closed/i.test(cause.message)) {
-            return auth.signinRedirect();
-          }
+          // The user closing the popup themselves is not a failure.
+          if (/closed/i.test(cause.message)) return;
+          if (/popup/i.test(cause.message)) return auth.signinRedirect();
+          // Anything else: say why, rather than leave a popup that just vanished.
+          console.error("Log in failed:", cause);
+          window.alert(`Could not log in: ${cause.message}`);
         }),
     signOut: () => auth.signoutRedirect(),
   };

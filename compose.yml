@@ -118,6 +118,8 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin}
       RESEARCHER_USERNAME: ${RESEARCHER_USERNAME:-researcher}
       RESEARCHER_PASSWORD: ${RESEARCHER_PASSWORD:-researcher}
+      # The site's address, the only one allowed to sign in (also a ${...} placeholder).
+      UI_URL: ${UI_URL:-http://localhost:5173}
       # Separate login for Keycloak's own settings console at http://localhost:8081.
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
@@ -134,7 +136,7 @@ services:
       VITE_OIDC_AUTHORITY: ${OIDC_ISSUER:-http://localhost:8081/realms/healthgps}
       VITE_OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-healthgps-ui}
       # The WMS address the map page shows, for desktop GIS tools.
-      VITE_WMS_URL: http://localhost:${GEOSERVER_PORT:-8080}/geoserver/healthgps/wms
+      VITE_WMS_URL: ${WMS_URL:-http://localhost:8080/geoserver/healthgps/wms}
       # The Vite dev server proxies these, so the browser only ever talks to one origin.
       API_PROXY_TARGET: http://api:8000
       GEOSERVER_PROXY_TARGET: http://geoserver:8080
