@@ -177,6 +177,6 @@ work in any tool.
 in `data/`, including uploads, are kept.
 
 ## TODOs
-[ ] Enable time-series analytics
-[ ] Integrate O365 integration for login
-[ ] Enable account management for admins
+- [ ] Enable time-series analytics
+- [ ] Integrate O365 integration for login
+- [ ] Enable account management for admins
