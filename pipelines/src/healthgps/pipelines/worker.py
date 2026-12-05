@@ -9,17 +9,32 @@ logger = logging.getLogger(__name__)
 FINISHED = {"succeeded", "failed", "cancelled", "aborted"}
 
 
+QUEUE_TABLES_EXIST = "SELECT to_regclass('procrastinate_jobs') IS NOT NULL AS installed"
+
+
 async def _ensure_queue_tables() -> None:
     """Create the job queue's own tables on first use.
 
     Procrastinate keeps these outside Alembic, and its setup script can only run once.
+    Only the worker calls this: two processes running the script at the same time fail.
     """
-    row = await app.connector.execute_query_one_async(
-        "SELECT to_regclass('procrastinate_jobs') IS NOT NULL AS installed"
-    )
+    row = await app.connector.execute_query_one_async(QUEUE_TABLES_EXIST)
     if not row["installed"]:
         logger.info("Creating job queue tables")
         await app.schema_manager.apply_schema_async()
+
+
+async def _wait_for_queue_tables(timeout: float = 60) -> bool:
+    """Wait for the worker to have created the job queue's tables, which it does when it
+    first starts on a new database. Returns False if they have not appeared in time."""
+    elapsed = 0.0
+    while elapsed < timeout:
+        row = await app.connector.execute_query_one_async(QUEUE_TABLES_EXIST)
+        if row["installed"]:
+            return True
+        await asyncio.sleep(1)
+        elapsed += 1
+    return False
 
 
 async def run() -> None:
@@ -39,7 +54,9 @@ async def trigger(task_name: str, arguments: dict, wait: bool, timeout: float = 
     """
     task = tasks.TRIGGERABLE[task_name]
     async with app.open_async():
-        await _ensure_queue_tables()
+        if not await _wait_for_queue_tables():
+            print("the job queue's tables do not exist yet; is the worker up?")
+            return False
         job_id = await task.defer_async(**arguments)
         target = "".join(f" for {key} {value}" for key, value in arguments.items())
         print(f"queued {task_name} (job {job_id}){target}")
