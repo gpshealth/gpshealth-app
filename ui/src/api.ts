@@ -250,11 +250,10 @@ export function fetchFeaturesAt(
   return getJson<FeatureCollection>(`/api/features?${params}`, signal, token ?? undefined);
 }
 
-/** The WMS address to give a desktop GIS tool (QGIS, ArcGIS). It is GeoServer's own
- * address, not this site's /geoserver: asked through that, GeoServer describes its layers
- * with an address only the containers can reach. */
+/** The WMS address to give a desktop GIS tool (QGIS, ArcGIS): the full public address of
+ * this site's /geoserver, since the tool is not running on this page. */
 export const WMS_URL: string =
-  import.meta.env.VITE_WMS_URL ?? "http://localhost:8080/geoserver/healthgps/wms";
+  import.meta.env.VITE_WMS_URL ?? "http://localhost/geoserver/healthgps/wms";
 
 /** WMS tile URL template for a MapLibre raster source. */
 export function wmsTileUrl(wmsLayer: string): string {

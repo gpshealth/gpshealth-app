@@ -12,7 +12,7 @@ help: ## List targets
 
 init: up ## Start everything and wait for the startup pipeline (tables, data, layers)
 	$(PIPELINES) python -m healthgps.pipelines trigger startup
-	@echo "Ready: http://localhost:$${UI_PORT:-5173}"
+	@echo "Ready: $$(sed -n 's/^PUBLIC_URL=//p' .env 2>/dev/null | grep . || echo http://localhost)"
 
 up: ## Build and start the services
 	docker compose up --build -d

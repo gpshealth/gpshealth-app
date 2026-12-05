@@ -133,14 +133,14 @@ own `node_modules` gets it. This also updates `ui/package.json` and the lockfile
 
 ## Checking a change
 
-- **Backend:** `make init`, then `make ps` (all six services running), then call the
-  endpoint through the UI proxy, e.g. `curl localhost:5173/api/layers`.
+- **Backend:** `make init`, then `make ps` (all seven services running), then call the
+  endpoint through the proxy, e.g. `curl localhost/api/layers`.
 - **Migrations:** `make check-migrations` reports no drift.
 - **Worker tasks:** the make targets print `succeeded` or `failed`; details are in
   `make logs s=pipelines`, and on the layer's or source's `status` (`make layers`,
   `make sources`).
 - **Map layers:** request an image and look at it, e.g.
-  `curl -o t.png "localhost:8080/geoserver/wms?service=WMS&version=1.1.1&request=GetMap&layers=healthgps:<name>&styles=&format=image/png&srs=EPSG:4326&bbox=-125,24,-66,50&width=900&height=400"`
+  `curl -o t.png "localhost/geoserver/wms?service=WMS&version=1.1.1&request=GetMap&layers=healthgps:<name>&styles=&format=image/png&srs=EPSG:4326&bbox=-125,24,-66,50&width=900&height=400"`
 - **Access:** check a private layer both signed out and signed in, at the API and at
   GeoServer.
 - **UI:** the typecheck passes, and the page works in a browser. Type checks alone have
