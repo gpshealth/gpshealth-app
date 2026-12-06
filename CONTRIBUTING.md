@@ -92,6 +92,9 @@ cache, proxy) without asking.
 - **Roles are named in three places:** `Role` in the API's `schemas.py`, `ROLE_NAMES` in
   the pipelines' `geoserver.py`, and the realm roles in `keycloak/healthgps-realm.json`.
   Change them together.
+- **Only `/api/auth/session/check-admin` reads the session cookie** (`SessionAdmin` in
+  `auth.py`). Every other route takes the `Authorization` header alone; a route that
+  accepted the cookie could be called by another website through a signed-in browser.
 
 ### UI
 

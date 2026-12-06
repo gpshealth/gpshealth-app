@@ -193,6 +193,25 @@ token:
   that only the two roles may read it. This covers map tiles, legends and downloads. To
   anyone else GeoServer answers as if the layer did not exist.
 
+### The session cookie
+
+GeoServer's and Keycloak's admin consoles are pages the browser opens itself, so their
+requests carry no `Authorization` header. For them the API keeps a copy of the token in a
+cookie:
+
+| Route | What it does |
+|---|---|
+| `POST /api/auth/session` | Checks the caller's `Authorization` token and sets the `healthgps_session` cookie to it, expiring with the token. Called again with each renewed token. |
+| `DELETE /api/auth/session` | Removes the cookie, on sign-out. |
+| `GET /api/auth/session/check-admin` | 200 if the cookie's token is valid and belongs to an admin, 401 if there is no cookie or it has expired, 403 otherwise. For the proxy to ask before the admin consoles. |
+
+The cookie is `HttpOnly` (page scripts cannot read it), `Secure` (sent only over HTTPS, so a
+browser on plain `http://` drops it) and `SameSite=Strict` (never sent with a request
+another site starts). Only `check-admin` reads it; every other route takes the header
+alone, so another website cannot act through a signed-in admin's browser.
+
+Not yet done: the UI does not call these routes, and the proxy does not ask `check-admin`.
+
 ## Decisions
 
 - **A layer and its sources are separate.** A layer can exist before it has data, grow
