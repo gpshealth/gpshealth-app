@@ -9,7 +9,7 @@ import { AuthProvider, useAuth } from "react-oidc-context";
 import { HttpError, type Me, fetchMe } from "./api";
 
 const oidcConfig = {
-  authority: import.meta.env.VITE_OIDC_AUTHORITY ?? "http://localhost/auth/realms/healthgps",
+  authority: import.meta.env.VITE_OIDC_AUTHORITY ?? "https://localhost/auth/realms/healthgps",
   client_id: import.meta.env.VITE_OIDC_CLIENT_ID ?? "healthgps-ui",
   // Where the provider sends the browser back to after sign-in and sign-out.
   redirect_uri: `${window.location.origin}/account`,

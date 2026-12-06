@@ -22,7 +22,7 @@ How HealthGPS is put together, and why. For commands and rules see
 
 | Service | What it does |
 |---|---|
-| `proxy` | nginx: the one address the browser uses (`PUBLIC_URL`). Sends `/api`, `/geoserver` and `/auth` to those services and everything else to the UI, without rewriting the paths. The other services publish no ports of their own, except the database. |
+| `proxy` | nginx: the one address the browser uses (`PUBLIC_URL`), over HTTPS with the certificate in `proxy/certs/`; plain HTTP only redirects there. Sends `/api`, `/geoserver` and `/auth` to those services and everything else to the UI, without rewriting the paths. The other services publish no ports of their own, except the database. |
 | `ui` | React and MapLibre, on the Vite dev server. Its dev server also proxies `/api` and `/geoserver`, for when it is reached without the proxy. |
 | `api` | FastAPI, everything under `/api`. Lists layers, finds features at a location, and takes an admin's requests to add or delete layers and their sources. |
 | `pipelines` | Background worker. Creates and fills data tables, and configures GeoServer. |
@@ -44,7 +44,7 @@ docker/             the shared Python image
 db/                 Postgres + PostGIS image
 geoserver/          GeoServer image, with the extension that checks sign-in tokens
 keycloak/           sign-in settings (realm, clients, roles, the two accounts) and theme
-proxy/              nginx.conf: which path goes to which service
+proxy/              nginx.conf: which path goes to which service; certs/ (not in git)
 models/             shared Python package
   alembic/            migrations
   src/healthgps/models/

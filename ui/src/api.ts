@@ -253,7 +253,7 @@ export function fetchFeaturesAt(
 /** The WMS address to give a desktop GIS tool (QGIS, ArcGIS): the full public address of
  * this site's /geoserver, since the tool is not running on this page. */
 export const WMS_URL: string =
-  import.meta.env.VITE_WMS_URL ?? "http://localhost/geoserver/healthgps/wms";
+  import.meta.env.VITE_WMS_URL ?? "https://localhost/geoserver/healthgps/wms";
 
 /** WMS tile URL template for a MapLibre raster source. */
 export function wmsTileUrl(wmsLayer: string): string {
