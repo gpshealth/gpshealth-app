@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { AuthProvider, useAuth } from "react-oidc-context";
 
-import { HttpError, type Me, fetchMe } from "./api";
+import { HttpError, type Me, endSession, fetchMe, startSession } from "./api";
 
 const oidcConfig = {
   authority: import.meta.env.VITE_OIDC_AUTHORITY ?? "https://localhost/auth/realms/healthgps",
@@ -21,7 +21,44 @@ const oidcConfig = {
 };
 
 export function SignInProvider({ children }: { children: ReactNode }) {
-  return <AuthProvider {...oidcConfig}>{children}</AuthProvider>;
+  return (
+    <AuthProvider {...oidcConfig}>
+      <SessionCookie />
+      {children}
+    </AuthProvider>
+  );
+}
+
+/** Where to go once the session cookie is set: a path on this site, from `?next=`. The
+ * proxy sends a browser that is not signed in from an admin console to /account?next=... */
+function nextPath(): string | null {
+  const next = new URLSearchParams(window.location.search).get("next");
+  // Only a path here ("/..."), never another site ("//other.example" or "https://...").
+  return next?.startsWith("/") && !next.startsWith("//") ? next : null;
+}
+
+/**
+ * Keeps the API's session cookie in step with the sign-in token, so the proxy can let an
+ * admin through to GeoServer's and Keycloak's consoles, which the browser opens itself.
+ * Runs once for the whole app, on sign-in and on each token renewal.
+ */
+function SessionCookie() {
+  const auth = useAuth();
+  const token = auth.user && !auth.user.expired ? auth.user.access_token : null;
+
+  useEffect(() => {
+    if (!token) return;
+    startSession(token)
+      .then(() => {
+        // Sent here from a console: go back to it, now that the cookie is set.
+        const next = nextPath();
+        if (next) window.location.assign(next);
+      })
+      // Without the cookie only the consoles are locked; the app itself still works.
+      .catch((cause: Error) => console.error("Could not start the session cookie:", cause));
+  }, [token]);
+
+  return null;
 }
 
 /**
@@ -76,6 +113,7 @@ export function useCurrentUser() {
           console.error("Log in failed:", cause);
           window.alert(`Could not log in: ${cause.message}`);
         }),
-    signOut: () => auth.signoutRedirect(),
+    // Remove the console cookie first; the provider's sign-out then leaves the page.
+    signOut: () => endSession().finally(() => auth.signoutRedirect()),
   };
 }

@@ -210,7 +210,23 @@ browser on plain `http://` drops it) and `SameSite=Strict` (never sent with a re
 another site starts). Only `check-admin` reads it; every other route takes the header
 alone, so another website cannot act through a signed-in admin's browser.
 
-Not yet done: the UI does not call these routes, and the proxy does not ask `check-admin`.
+The UI posts its token on sign-in and on each renewal (`SessionCookie` in `ui/src/auth.tsx`)
+and deletes the cookie on sign-out. The proxy asks `check-admin` (nginx's `auth_request`)
+before these paths, which are for admins only:
+
+- `/geoserver/web`, `/geoserver/rest` and `/geoserver/j_spring_security_check`: GeoServer's
+  console, its REST API and its login form. The worker reaches GeoServer inside Docker, not
+  through the proxy, so it is not affected.
+- `/auth/admin` and `/auth/realms/master`: Keycloak's console and the realm it signs in
+  through. The app's own `healthgps` realm stays open, since everyone signs in there.
+
+A request with no valid cookie is sent to `/account?next=<path>`, which signs in, sets the
+cookie and goes back. A signed-in researcher gets 403. Behind the check, the consoles still
+ask for their own logins.
+
+The cookie lasts only as long as the token it holds (Keycloak's default is 5 minutes), and
+only the app renews it. So an admin keeps the app open in another tab while using a
+console; otherwise the console's requests start being sent to sign in once the token expires.
 
 ## Decisions
 

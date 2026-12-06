@@ -149,6 +149,22 @@ export function fetchMe(token: string, signal?: AbortSignal): Promise<Me> {
   return getJson<Me>("/api/me", signal, token);
 }
 
+/** Copy the sign-in token into the session cookie, which the proxy checks before the
+ * admin consoles (GeoServer's and Keycloak's). Call again with each renewed token. */
+export async function startSession(token: string): Promise<void> {
+  const url = "/api/auth/session";
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) throw new HttpError(url, response.status);
+}
+
+/** Remove the session cookie, on sign-out. */
+export async function endSession(): Promise<void> {
+  await fetch("/api/auth/session", { method: "DELETE" });
+}
+
 /** Send a change to the API as an admin. Throws with the API's own message on an error. */
 async function send<T>(
   url: string,

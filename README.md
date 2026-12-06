@@ -29,7 +29,7 @@ After services are running, open:
 |---|---|
 | Map UI | https://localhost |
 | API docs | https://localhost/api/docs |
-| GeoServer admin | https://localhost/geoserver (admin / geoserver) |
+| GeoServer admin | https://localhost/geoserver/web (admin / geoserver) |
 | Keycloak admin | https://localhost/auth/admin (admin / admin) |
 | App sign-in | admin / admin, or researcher / researcher |
 | WMS for QGIS / ArcGIS | https://localhost/geoserver/healthgps/wms |
@@ -45,6 +45,11 @@ Security, Certificates, View Certificates, Authorities, Import).
 
 No `.env` file is needed; copy [.env.example](.env.example) to `.env` to change ports or
 passwords.
+
+The two admin consoles are only for the app's admins: sign in to the map as an admin
+first (opening a console signed out goes to the Account page, and back once signed in).
+Keep the map open in another tab while using a console; it is what keeps the sign-in
+current. The consoles then ask for their own logins, shown above.
 
 ### On a server
 
