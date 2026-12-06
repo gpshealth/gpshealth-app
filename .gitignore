@@ -9,3 +9,6 @@ ui/dist/
 data/uploads/
 .DS_Store
 data/
+
+# The proxy's TLS certificate and private key.
+proxy/certs/

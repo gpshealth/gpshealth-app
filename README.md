@@ -18,7 +18,8 @@ Requires Docker Desktop (or another Docker engine with Compose v2) and `make`.
 make init
 ```
 
-This builds and starts the services, then waits for the worker's startup task to finish. A new database has no layers, so the map is empty until you add one. It is safe to re-run.
+This makes a self-signed HTTPS certificate for `localhost` in `proxy/certs/` if there is
+none, builds and starts the services, then waits for the worker's startup task to finish. A new database has no layers, so the map is empty until you add one. It is safe to re-run.
 
 `make help` lists every command.
 
@@ -26,28 +27,51 @@ After services are running, open:
 
 | What | URL |
 |---|---|
-| Map UI | http://localhost |
-| API docs | http://localhost/api/docs |
-| GeoServer admin | http://localhost/geoserver (admin / geoserver) |
-| Keycloak admin | http://localhost/auth/admin (admin / admin) |
+| Map UI | https://localhost |
+| API docs | https://localhost/api/docs |
+| GeoServer admin | https://localhost/geoserver/web (admin / geoserver) |
+| Keycloak admin | https://localhost/auth/admin (admin / admin) |
 | App sign-in | admin / admin, or researcher / researcher |
-| WMS for QGIS / ArcGIS | http://localhost/geoserver/healthgps/wms |
+| WMS for QGIS / ArcGIS | https://localhost/geoserver/healthgps/wms |
 | Postgres | localhost:5432 (healthgps / healthgps) |
 
-Everything but Postgres is behind one address, served by the `proxy` service (nginx) on
-port 80: the map at `/`, the API at `/api`, GeoServer at `/geoserver` and Keycloak at
-`/auth`.
+Everything but Postgres is behind one address, served over HTTPS by the `proxy` service
+(nginx) on port 443: the map at `/`, the API at `/api`, GeoServer at `/geoserver` and
+Keycloak at `/auth`. Port 80 only redirects to it.
+
+The certificate is self-signed, so the browser warns about it once. To stop the warning,
+import `proxy/certs/server.crt` as a trusted authority (in Firefox: Settings, Privacy &
+Security, Certificates, View Certificates, Authorities, Import).
 
 No `.env` file is needed; copy [.env.example](.env.example) to `.env` to change ports or
 passwords.
 
+The two admin consoles are only for the app's admins: sign in to the map as an admin
+first (opening a console signed out goes to the Account page, and back once signed in).
+Keep the map open in another tab while using a console; it is what keeps the sign-in
+current. The consoles then ask for their own logins, shown above.
+
 ### On a server
 
 Set `PUBLIC_URL` in `.env` to the address a browser uses to reach the server, for example
-`http://192.168.50.76`, then run `make up`. Every other address the app gives out comes
-from it. If port 80 is taken, set `PROXY_PORT` and put the same port in `PUBLIC_URL`
-(`http://192.168.50.76:8088`). Only that one port needs to be reachable from other
+`https://192.168.50.76`, then run `make up`. Every other address the app gives out comes
+from it. If port 443 is taken, set `PROXY_HTTPS_PORT` and put the same port in
+`PUBLIC_URL` (`https://192.168.50.76:9443`); `PROXY_PORT` does the same for the redirect
+on port 80. Those two ports are the only ones that need to be reachable from other
 computers.
+
+The certificate must name that address. `make cert` only makes one for `localhost`, so
+replace it with one for the server (delete the old one first, or it is kept):
+
+```sh
+openssl req -x509 -newkey rsa:2048 -nodes -days 365 \
+  -keyout proxy/certs/server.key -out proxy/certs/server.crt -subj "/CN=healthgps" \
+  -addext "subjectAltName=IP:192.168.50.76,DNS:localhost"
+```
+
+Use `DNS:<name>` in place of `IP:<address>` for a domain name. `proxy/certs/` is kept
+out of git. Sign-in needs HTTPS: browsers only allow the sign-in's cryptography on
+`https://` pages or on `localhost`.
 
 ## Layers
 
@@ -109,7 +133,7 @@ are skipped. The map shows the rest, across the United States.
 
 The same steps are available without the page: `POST /api/admin/managed-layers` and
 `POST /api/admin/managed-layers/<name>/sources` (see `NewLayer` and `NewSource` in the
-[API docs](http://localhost/api/docs)), or rows inserted into `layers` and
+[API docs](https://localhost/api/docs)), or rows inserted into `layers` and
 `layer_sources` followed by `make add-layer` and `make load-source`.
 
 ### Change or delete
@@ -153,10 +177,10 @@ from `.env` (`ADMIN_USERNAME`, `ADMIN_PASSWORD`, `RESEARCHER_USERNAME`,
 change them, edit `.env` and run `make up`.
 
 Keycloak only lets one address sign in: `PUBLIC_URL` in `.env`, which is
-`http://localhost` unless you change it. Opened at any other address, the site
+`https://localhost` unless you change it. Opened at any other address, the site
 shows the public layers but logging in fails.
 
-Accounts added later in the Keycloak console (http://localhost/auth/admin, a separate login:
+Accounts added later in the Keycloak console (https://localhost/auth/admin, a separate login:
 `KEYCLOAK_ADMIN_USER` / `KEYCLOAK_ADMIN_PASSWORD`) are researchers. Use an account's first
 and last name to say who it was made for; the Account page shows them as its Name. To
 make one an admin:
@@ -173,15 +197,15 @@ OAuth2 with:
 | Setting | Value |
 |---|---|
 | Grant flow | Authorization Code with PKCE |
-| Request URL | `http://localhost/auth/realms/healthgps/protocol/openid-connect/auth` |
-| Token URL | `http://localhost/auth/realms/healthgps/protocol/openid-connect/token` |
+| Request URL | `https://localhost/auth/realms/healthgps/protocol/openid-connect/auth` |
+| Token URL | `https://localhost/auth/realms/healthgps/protocol/openid-connect/token` |
 | Client ID | `healthgps-desktop` |
 | Scope | `openid` |
 | Redirect | `http://127.0.0.1:7070/` (the QGIS default) |
 
 Then use that configuration on a WMS or WFS connection to
-`http://localhost/geoserver/healthgps/wms`. QGIS opens the sign-in page in a browser
-the first time. On a server, put `PUBLIC_URL` in place of `http://localhost` in these
+`https://localhost/geoserver/healthgps/wms`. QGIS opens the sign-in page in a browser
+the first time. On a server, put `PUBLIC_URL` in place of `https://localhost` in these
 addresses.
 
 A tool that can only send a username and password with each request, as ArcGIS Pro does

@@ -22,7 +22,7 @@ How HealthGPS is put together, and why. For commands and rules see
 
 | Service | What it does |
 |---|---|
-| `proxy` | nginx: the one address the browser uses (`PUBLIC_URL`). Sends `/api`, `/geoserver` and `/auth` to those services and everything else to the UI, without rewriting the paths. The other services publish no ports of their own, except the database. |
+| `proxy` | nginx: the one address the browser uses (`PUBLIC_URL`), over HTTPS with the certificate in `proxy/certs/`; plain HTTP only redirects there. Sends `/api`, `/geoserver` and `/auth` to those services and everything else to the UI, without rewriting the paths. The other services publish no ports of their own, except the database. |
 | `ui` | React and MapLibre, on the Vite dev server. Its dev server also proxies `/api` and `/geoserver`, for when it is reached without the proxy. |
 | `api` | FastAPI, everything under `/api`. Lists layers, finds features at a location, and takes an admin's requests to add or delete layers and their sources. |
 | `pipelines` | Background worker. Creates and fills data tables, and configures GeoServer. |
@@ -44,7 +44,7 @@ docker/             the shared Python image
 db/                 Postgres + PostGIS image
 geoserver/          GeoServer image, with the extension that checks sign-in tokens
 keycloak/           sign-in settings (realm, clients, roles, the two accounts) and theme
-proxy/              nginx.conf: which path goes to which service
+proxy/              nginx.conf: which path goes to which service; certs/ (not in git)
 models/             shared Python package
   alembic/            migrations
   src/healthgps/models/
@@ -192,6 +192,41 @@ token:
 - **GeoServer** gets a rule for each private layer, written when the layer is published,
   that only the two roles may read it. This covers map tiles, legends and downloads. To
   anyone else GeoServer answers as if the layer did not exist.
+
+### The session cookie
+
+GeoServer's and Keycloak's admin consoles are pages the browser opens itself, so their
+requests carry no `Authorization` header. For them the API keeps a copy of the token in a
+cookie:
+
+| Route | What it does |
+|---|---|
+| `POST /api/auth/session` | Checks the caller's `Authorization` token and sets the `healthgps_session` cookie to it, expiring with the token. Called again with each renewed token. |
+| `DELETE /api/auth/session` | Removes the cookie, on sign-out. |
+| `GET /api/auth/session/check-admin` | 200 if the cookie's token is valid and belongs to an admin, 401 if there is no cookie or it has expired, 403 otherwise. For the proxy to ask before the admin consoles. |
+
+The cookie is `HttpOnly` (page scripts cannot read it), `Secure` (sent only over HTTPS, so a
+browser on plain `http://` drops it) and `SameSite=Strict` (never sent with a request
+another site starts). Only `check-admin` reads it; every other route takes the header
+alone, so another website cannot act through a signed-in admin's browser.
+
+The UI posts its token on sign-in and on each renewal (`SessionCookie` in `ui/src/auth.tsx`)
+and deletes the cookie on sign-out. The proxy asks `check-admin` (nginx's `auth_request`)
+before these paths, which are for admins only:
+
+- `/geoserver/web`, `/geoserver/rest` and `/geoserver/j_spring_security_check`: GeoServer's
+  console, its REST API and its login form. The worker reaches GeoServer inside Docker, not
+  through the proxy, so it is not affected.
+- `/auth/admin` and `/auth/realms/master`: Keycloak's console and the realm it signs in
+  through. The app's own `healthgps` realm stays open, since everyone signs in there.
+
+A request with no valid cookie is sent to `/account?next=<path>`, which signs in, sets the
+cookie and goes back. A signed-in researcher gets 403. Behind the check, the consoles still
+ask for their own logins.
+
+The cookie lasts only as long as the token it holds (Keycloak's default is 5 minutes), and
+only the app renews it. So an admin keeps the app open in another tab while using a
+console; otherwise the console's requests start being sent to sign in once the token expires.
 
 ## Decisions
 

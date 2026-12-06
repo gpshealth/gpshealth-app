@@ -31,7 +31,7 @@ class PipelinesSettings(BaseSettings):
     oidc_roles_claim: str = "roles"
     oidc_client_id: str = "healthgps-ui"
     oidc_authorization_url: str = (
-        "http://localhost/auth/realms/healthgps/protocol/openid-connect/auth"
+        "https://localhost/auth/realms/healthgps/protocol/openid-connect/auth"
     )
     oidc_token_url: str = "http://keycloak:8080/auth/realms/healthgps/protocol/openid-connect/token"
 

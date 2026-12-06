@@ -1,4 +1,4 @@
-.PHONY: help init up down reset ps logs migrate load publish add-layer delete-layer load-source delete-source layers sources revision check-migrations psql lock
+.PHONY: help init up cert down reset ps logs migrate load publish add-layer delete-layer load-source delete-source layers sources revision check-migrations psql lock
 
 # Docker attaches build provenance by default, which gives every rebuild a new image ID and
 # makes `up --build` restart containers that have not changed. Turning it off keeps IDs stable.
@@ -12,10 +12,20 @@ help: ## List targets
 
 init: up ## Start everything and wait for the startup pipeline (tables, data, layers)
 	$(PIPELINES) python -m healthgps.pipelines trigger startup
-	@echo "Ready: $$(sed -n 's/^PUBLIC_URL=//p' .env 2>/dev/null | grep . || echo http://localhost)"
+	@echo "Ready: $$(sed -n 's/^PUBLIC_URL=//p' .env 2>/dev/null | grep . || echo https://localhost)"
 
-up: ## Build and start the services
+up: proxy/certs/server.crt ## Build and start the services
 	docker compose up --build -d
+
+cert: proxy/certs/server.crt ## Make a self-signed HTTPS certificate for localhost, if there is none
+
+# Only made when missing: a certificate already in proxy/certs (e.g. for a server's
+# address, see README.md) is left alone.
+proxy/certs/server.crt:
+	mkdir -p proxy/certs
+	openssl req -x509 -newkey rsa:2048 -nodes -days 365 \
+		-keyout proxy/certs/server.key -out proxy/certs/server.crt -subj "/CN=healthgps" \
+		-addext "subjectAltName=DNS:localhost,IP:127.0.0.1"
 
 down: ## Stop everything (data is kept)
 	docker compose down
