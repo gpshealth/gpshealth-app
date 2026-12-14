@@ -1,4 +1,4 @@
-# Development image: runs the Vite dev server. Source is bind-mounted by compose.
+# Runs the Vite dev server or builds the UI, by UI_MODE. Source is bind-mounted by compose.
 FROM node:24-slim
 
 WORKDIR /app
@@ -7,4 +7,5 @@ RUN npm ci --no-fund --no-audit
 
 COPY . .
 EXPOSE 5173
-CMD ["npm", "run", "dev"]
+# UI_MODE=dev runs the dev server; UI_MODE=prod builds the UI files, served through nginx. Default is prod.
+CMD ["sh", "-c", "if [ \"$UI_MODE\" = dev ]; then exec npm run dev; else exec npm run build; fi"]
