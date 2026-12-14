@@ -1,4 +1,4 @@
-.PHONY: help init up cert down reset ps logs migrate load publish add-layer delete-layer load-source delete-source layers sources revision check-migrations psql lock
+.PHONY: help init up dev cert down reset ps logs migrate load publish add-layer delete-layer load-source delete-source layers sources revision check-migrations psql lock
 
 # Docker attaches build provenance by default, which gives every rebuild a new image ID and
 # makes `up --build` restart containers that have not changed. Turning it off keeps IDs stable.
@@ -14,8 +14,11 @@ init: up ## Start everything and wait for the startup pipeline (tables, data, la
 	$(PIPELINES) python -m healthgps.pipelines trigger startup
 	@echo "Ready: $$(sed -n 's/^PUBLIC_URL=//p' .env 2>/dev/null | grep . || echo https://localhost)"
 
-up: proxy/certs/server.crt ## Build and start the services
-	docker compose up --build -d
+up: proxy/certs/server.crt ## Build and start the services, with the UI built for production
+	UI_MODE=prod docker compose up --build -d
+
+dev: proxy/certs/server.crt ## Like up, but with the Vite dev server (live reload) for the UI
+	UI_MODE=dev docker compose up --build -d
 
 cert: proxy/certs/server.crt ## Make a self-signed HTTPS certificate for localhost, if there is none
 

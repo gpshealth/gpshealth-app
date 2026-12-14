@@ -12,6 +12,8 @@ Python environment, so do not `pip install` on the host.
 
 - `make init`: start everything and wait for the worker's startup task. Safe to re-run.
 - `make up` / `make down` / `make ps` / `make logs s=<service>`
+- `make dev`: like `make up`, but the UI runs on the Vite dev server with live reload.
+  `make up` switches back to the built UI.
 - `make reset`: delete the database and GeoServer volumes.
 - `make migrate`, `make revision m="..."`, `make check-migrations`
 - `make load [layer=<name>]`, `make publish [layer=<name>]`: reload every source's CSV,
@@ -22,13 +24,15 @@ Python environment, so do not `pip install` on the host.
 - `make load-source source=<id>`, `make delete-source source=<id>`: load or remove one source.
 - `make layers`, `make sources` (print the two tables), `make psql` (SQL shell)
 - `make lock`: regenerate `uv.lock`.
-- UI checks: `docker compose exec ui npm run typecheck` and `npm run build`.
+- UI checks: `docker compose run --rm ui npm run typecheck` and `npm run build`. (`make up`
+  already runs the build, typecheck included; if it fails, `make logs s=ui` shows why.)
 - `make help` lists them all.
 
 Start the stack with `make up`, not a bare `docker compose up --build`: the Makefile sets a
 variable that stops Docker from restarting unchanged containers on every build.
 
-The API reloads on code changes. The worker does not: `docker compose restart pipelines`
+The API reloads on code changes. The UI does under `make dev`; under `make up`, run
+`make up` again to rebuild it. The worker does not: `docker compose restart pipelines`
 after changing `pipelines/` or `models/`.
 
 ## Rules
@@ -131,8 +135,8 @@ add it to `TRIGGERABLE` if it should run from the command line, then
 **Bump the version.** Change `VERSION` in `ui/src/version.ts`. The header and the About
 page both show it.
 
-**Add a UI package.** `docker compose exec ui npm install <package>`, so the container's
-own `node_modules` gets it. This also updates `ui/package.json` and the lockfile.
+**Add a UI package.** `docker compose run --rm ui npm install <package>`, so the
+container's own `node_modules` gets it. This also updates `ui/package.json` and the lockfile.
 
 ## Checking a change
 

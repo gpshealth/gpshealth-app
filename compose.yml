@@ -60,6 +60,11 @@ services:
       - ./proxy/nginx.conf:/etc/nginx/templates/default.conf.template:ro
       # server.crt and server.key, the HTTPS certificate. Not in git.
       - ./proxy/certs:/etc/nginx/certs:ro
+      # controls if the UI is served from ui/dist (prod) or forwarded to the Vite dev server (dev).
+      # setting UI_MODE=prod serves built source files directly; `make dev` sets UI_MODE=dev and serves Vite.
+      - ./proxy/${UI_MODE:-prod}.conf:/etc/nginx/ui.conf:ro
+      # The built UI files. Written by the ui service when in prod mode.
+      - ./ui/dist:/usr/share/nginx/html:ro
     environment:
       # Where plain HTTP requests are redirected to.
       PUBLIC_URL: ${PUBLIC_URL:-https://localhost}
@@ -82,7 +87,7 @@ services:
     volumes:
       - db_data:/var/lib/postgresql/data
     ports:
-      - "${DB_PORT:-5432}:5432"
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
@@ -153,9 +158,12 @@ services:
       - ./keycloak/healthgps-realm.json:/opt/keycloak/data/import/healthgps-realm.json:ro
       - ./keycloak/themes/healthgps:/opt/keycloak/themes/healthgps:ro
 
+  # prod (the default): builds the UI into ui/dist, which the proxy serves, then exits.
+  # dev: runs the Vite dev server with live reload, forwarded to by the proxy.
   ui:
     build: ./ui
     environment:
+      UI_MODE: ${UI_MODE:-prod}
       # Sign-in settings for the browser (public values, no secrets).
       VITE_OIDC_AUTHORITY: ${OIDC_ISSUER:-${PUBLIC_URL:-https://localhost}/auth/realms/healthgps}
       VITE_OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-healthgps-ui}

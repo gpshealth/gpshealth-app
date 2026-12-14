@@ -39,6 +39,11 @@ Everything but Postgres is behind one address, served over HTTPS by the `proxy` 
 (nginx) on port 443: the map at `/`, the API at `/api`, GeoServer at `/geoserver` and
 Keycloak at `/auth`. Port 80 only redirects to it.
 
+`make up` builds the map UI into `ui/dist` and the proxy serves those files. To work on
+the UI with live reload, run `make dev` instead: the proxy then sends the map to the Vite
+dev server. The dev server is not meant to face the internet, so on a server that others
+can reach, go back to `make up` when done.
+
 The certificate is self-signed, so the browser warns about it once. To stop the warning,
 import `proxy/certs/server.crt` as a trusted authority (in Firefox: Settings, Privacy &
 Security, Certificates, View Certificates, Authorities, Import).
