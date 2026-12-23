@@ -55,7 +55,7 @@ models/             shared Python package
                       names and sources; db.py makes database connections
 api/                FastAPI application
   src/healthgps/api/
-    routes/           one file per group of routes: layers.py, features.py, admin.py
+    routes/           one file per group of routes: layers.py, features.py, geocode.py, admin.py
     main.py, schemas.py, auth.py, tasks.py (queues worker tasks)
 pipelines/          the worker
   src/healthgps/pipelines/  tasks.py, load.py (CSV loader), geoserver.py (publisher)
@@ -144,6 +144,15 @@ columns and says where its shapes are.
 
 GeoServer reads data live, so loading or removing a source needs no re-publish. A change
 to a layer's title, style or access does.
+
+## Address search
+
+`GET /api/geocode?q=` turns text into places. The API asks Nominatim (`geocoder_url` in
+`settings.py`) and returns up to five matches with a label, coordinates and a bounding box.
+The browser asks only the API, never Nominatim, so the provider can change in one place and
+the user's browser does not reveal their searches to it. The public server asks for at most
+one request a second, so the route runs one search at a time and waits between them. The
+search text is not logged or stored.
 
 ## The worker
 

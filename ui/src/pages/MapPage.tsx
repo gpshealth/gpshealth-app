@@ -1,12 +1,14 @@
-import { Map as MapLibreMap, NavigationControl, Popup, ScaleControl } from "maplibre-gl";
-import { useEffect, useRef, useState } from "react";
+import { Map as MapLibreMap, Marker, NavigationControl, Popup, ScaleControl } from "maplibre-gl";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import {
   type Feature,
+  type GeocodeResult,
   type Layer,
   WMS_URL,
   downloadUrl,
   fetchFeaturesAt,
+  fetchGeocode,
   fetchLayers,
   fetchPrivateDownload,
   fetchPrivateLegend,
@@ -156,6 +158,114 @@ function Download({ layer, token }: { layer: Layer; token: string }) {
     >
       <i className={fetching ? "bi bi-hourglass-split" : "bi bi-download"} aria-hidden="true" />
     </button>
+  );
+}
+
+/** Address search: finds a place, moves the map to it and marks it. */
+function AddressSearch({ map }: { map: MapLibreMap | null }) {
+  const markerRef = useRef<Marker | null>(null);
+  const requestRef = useRef<AbortController | null>(null);
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<GeocodeResult[]>([]);
+  const [message, setMessage] = useState<string | null>(null);
+  const [searching, setSearching] = useState(false);
+
+  useEffect(
+    () => () => {
+      requestRef.current?.abort();
+      markerRef.current?.remove();
+    },
+    [],
+  );
+
+  function goTo(place: GeocodeResult) {
+    if (!map) return;
+    markerRef.current?.remove();
+    markerRef.current = new Marker().setLngLat([place.lon, place.lat]).addTo(map);
+    if (place.bbox) {
+      map.fitBounds(
+        [
+          [place.bbox[0], place.bbox[1]],
+          [place.bbox[2], place.bbox[3]],
+        ],
+        { padding: 60, maxZoom: 16 },
+      );
+    } else {
+      map.flyTo({ center: [place.lon, place.lat], zoom: 14 });
+    }
+    setResults([]);
+  }
+
+  function clear() {
+    requestRef.current?.abort();
+    markerRef.current?.remove();
+    markerRef.current = null;
+    setQuery("");
+    setResults([]);
+    setMessage(null);
+    setSearching(false);
+  }
+
+  async function search(event: FormEvent) {
+    event.preventDefault();
+    const text = query.trim();
+    if (text.length < 3) {
+      setMessage("Type at least 3 characters.");
+      return;
+    }
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
+    setSearching(true);
+    setMessage(null);
+    setResults([]);
+    try {
+      const found = await fetchGeocode(text, controller.signal);
+      if (found.length === 0) setMessage("No place found.");
+      else if (found.length === 1) goTo(found[0]);
+      else setResults(found);
+    } catch (cause) {
+      if ((cause as Error).name === "AbortError") return;
+      console.error(cause);
+      setMessage("The address search is not available right now.");
+    } finally {
+      if (requestRef.current === controller) setSearching(false);
+    }
+  }
+
+  return (
+    <div className="address-search">
+      <form role="search" onSubmit={search}>
+        <i className="bi bi-search" aria-hidden="true" />
+        <input
+          type="search"
+          value={query}
+          placeholder="Search for an address"
+          aria-label="Search for an address"
+          maxLength={200}
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => event.key === "Escape" && clear()}
+        />
+        {query && (
+          <button type="button" aria-label="Clear search" title="Clear search" onClick={clear}>
+            <i className="bi bi-x-lg" aria-hidden="true" />
+          </button>
+        )}
+      </form>
+      {searching && <p className="address-search-note">Searching…</p>}
+      {message && <p className="address-search-note">{message}</p>}
+      {results.length > 0 && (
+        <ul className="address-search-results">
+          {results.map((place) => (
+            <li key={`${place.lon},${place.lat},${place.label}`}>
+              <button type="button" onClick={() => goTo(place)}>
+                {place.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -315,6 +425,7 @@ export default function MapPage() {
 
       <div className={expanded ? "map-frame map-frame-expanded" : "map-frame"}>
         <div ref={containerRef} className="map-canvas" />
+        <AddressSearch map={mapReady ? mapRef.current : null} />
 
         <button
           type="button"

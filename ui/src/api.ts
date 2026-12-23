@@ -39,6 +39,15 @@ export interface FeatureCollection {
   features: Feature[];
 }
 
+/** A place found by the address search. */
+export interface GeocodeResult {
+  label: string;
+  lon: number;
+  lat: number;
+  /** [west, south, east, north]; null for a bare point. */
+  bbox: [number, number, number, number] | null;
+}
+
 /** Who is signed in, as returned by /api/me. */
 export interface Me {
   username: string;
@@ -264,6 +273,11 @@ export function fetchFeaturesAt(
   });
   for (const layer of layers) params.append("layers", layer);
   return getJson<FeatureCollection>(`/api/features?${params}`, signal, token ?? undefined);
+}
+
+/** Places matching an address or place name, best first. */
+export function fetchGeocode(query: string, signal?: AbortSignal): Promise<GeocodeResult[]> {
+  return getJson<GeocodeResult[]>(`/api/geocode?${new URLSearchParams({ q: query })}`, signal);
 }
 
 /** The WMS address to give a desktop GIS tool (QGIS, ArcGIS): the full public address of

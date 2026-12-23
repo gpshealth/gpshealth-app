@@ -78,6 +78,20 @@ Use `DNS:<name>` in place of `IP:<address>` for a domain name. `proxy/certs/` is
 out of git. Sign-in needs HTTPS: browsers only allow the sign-in's cryptography on
 `https://` pages or on `localhost`.
 
+## Address search
+
+The map has a search box at its top. Type an address or place and press Enter: the map moves
+to it and drops a marker. If there are several matches, pick one from the list. Escape or the
+x clears it. It is open to everyone, signed in or not.
+
+The search is answered by [Nominatim](https://nominatim.org) (OpenStreetMap's public server)
+through the API's `GET /api/geocode?q=...`, so the browser never contacts it, and what was
+searched for is not logged or stored. The public server allows about one request a second
+and has no autocomplete, so the API spaces requests out and the box searches on Enter. To use
+another server with the same format, change `geocoder_url` (and `geocoder_user_agent`) in
+`api/src/healthgps/api/settings.py`, or set `GEOCODER_URL` in the `api` service's environment
+in `compose.yml`.
+
 ## Layers
 
 A layer is one dataset on the map: points, lines or polygons, each with a few text
