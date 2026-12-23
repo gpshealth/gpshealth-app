@@ -7,6 +7,8 @@ dependencies = [
     "healthgps-models",
     "procrastinate>=3.0",
     "pydantic-settings>=2.6",
+    # Reads the TIGER/Line shapefiles. Pure Python, no system libraries.
+    "pyshp>=2.3",
 ]
 
 [tool.uv.sources]

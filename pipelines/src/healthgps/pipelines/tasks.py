@@ -6,7 +6,7 @@ triggered by hand:
     python -m healthgps.pipelines trigger <task> [--layer NAME] [--source ID]
 
 or from the Makefile (`make init`, `make load`, `make publish`, `make add-layer`,
-`make delete-layer`, `make load-source`, `make delete-source`).
+`make delete-layer`, `make load-source`, `make delete-source`, `make tiger`).
 """
 
 import logging
@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 
 from healthgps.models import ManagedLayer, ManagedLayerSource, generate_layer_table
 from healthgps.models.utils.db import make_engine
-from healthgps.pipelines import geoserver, load
+from healthgps.pipelines import geoserver, load, tiger
 from healthgps.pipelines.app import app
 from healthgps.pipelines.settings import pipelines_settings
 from sqlalchemy import delete, func, select
@@ -232,6 +232,23 @@ def delete_source(source: int) -> None:
     delete_source_one(source)
 
 
+# One task per TIGER level, so several workers can load levels side by side. The lock
+# keeps two jobs for the same level from running at once. A failure has no layer or source
+# to record it on: it is in the job's status and the worker's log.
+
+
+@app.task(queue="default", lock="tiger_state")
+def load_tiger_states(year: int) -> None:
+    """Download and load the TIGER/Line states for a year, unless already loaded."""
+    tiger.load("state", year)
+
+
+@app.task(queue="default", lock="tiger_county")
+def load_tiger_counties(year: int) -> None:
+    """Download and load the TIGER/Line counties for a year, unless already loaded."""
+    tiger.load("county", year)
+
+
 @app.periodic(cron="0 * * * *")
 @app.task(queue="default")
 async def heartbeat(timestamp: int) -> None:
@@ -249,7 +266,11 @@ TRIGGERABLE = {
     "load_source": load_source,
     "load_csv": load_csv,
     "delete_source": delete_source,
+    "load_tiger_states": load_tiger_states,
+    "load_tiger_counties": load_tiger_counties,
 }
 # Tasks that work on exactly one layer or one source, so they need its name or id.
 NEED_A_LAYER = {"add_layer", "delete_layer"}
 NEED_A_SOURCE = {"load_source", "delete_source"}
+# Tasks that load one TIGER year, so they need the year.
+NEED_A_YEAR = {"load_tiger_states", "load_tiger_counties"}

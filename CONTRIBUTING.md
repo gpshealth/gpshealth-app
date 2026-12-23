@@ -22,6 +22,8 @@ Python environment, so do not `pip install` on the host.
 - `make delete-layer layer=<name>`: remove a layer's GeoServer layer, data table, sources
   and row.
 - `make load-source source=<id>`, `make delete-source source=<id>`: load or remove one source.
+- `make tiger year=<year>`: download and load the TIGER/Line states and counties for a
+  year, unless already loaded.
 - `make layers`, `make sources` (print the two tables), `make psql` (SQL shell)
 - `make lock`: regenerate `uv.lock`.
 - UI checks: `docker compose run --rm ui npm run typecheck` and `npm run build`. (`make up`
@@ -74,6 +76,9 @@ cache, proxy) without asking.
 - **GeoServer is configured only by the worker's tasks.** Do not click changes into its
   admin console; they are lost on `make reset`.
 - **A task that fails writes why to the `status`** of the layer or source it was working on.
+  (The TIGER tasks work on neither; theirs is in the job's status and the log.)
+- **A background table is loaded once per year.** Its task skips a year that already has
+  rows, and keeps downloaded files in `data/downloads/` so they are fetched only once.
 - **Setup steps belong in the `startup` task,** not in `compose.yml` as one-shot services.
 
 ### API
@@ -120,6 +125,14 @@ returns the column, add it to `schemas.py` and `ui/src/api.ts`.
 
 **Add a table.** Add a file for it in `tables/`, import it in `tables/__init__.py`, then
 make the migration as above.
+
+**Add a TIGER level** (tracts, block groups). Add a file for its table in
+`tables/tiger/`, naming its columns after the file's fields in lowercase, and import it in
+`tables/tiger/__init__.py` and `tables/__init__.py`. Make the migration as above. Add the
+level to `LEVELS` in `pipelines/src/healthgps/pipelines/tiger.py`, add a task for it in
+`tasks.py` (with its own lock) and to `TRIGGERABLE` and `NEED_A_YEAR`, and to `make tiger`.
+Tracts and block groups come one file per state, so `LEVELS` will need more than one file
+per level for them.
 
 **Add a route.** Add it to the file for its group in `api/src/healthgps/api/routes/`
 (`layers.py`, `features.py`, `admin.py`). For a new group, add a file with its own

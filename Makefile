@@ -1,4 +1,4 @@
-.PHONY: help init up dev cert down reset ps logs migrate load publish add-layer delete-layer load-source delete-source layers sources revision check-migrations psql lock
+.PHONY: help init up dev cert down reset ps logs migrate load publish add-layer delete-layer load-source delete-source tiger layers sources revision check-migrations psql lock
 
 # Docker attaches build provenance by default, which gives every rebuild a new image ID and
 # makes `up --build` restart containers that have not changed. Turning it off keeps IDs stable.
@@ -62,6 +62,10 @@ load-source: ## Load one source's CSV into its layer (make load-source source=3)
 
 delete-source: ## DELETE one source: its rows, uploaded file and row (make delete-source source=3)
 	$(PIPELINES) python -m healthgps.pipelines trigger delete_source --source "$(source)"
+
+tiger: ## Download and load TIGER/Line states and counties for a year, once (make tiger year=2026)
+	$(PIPELINES) python -m healthgps.pipelines trigger load_tiger_states --year "$(year)"
+	$(PIPELINES) python -m healthgps.pipelines trigger load_tiger_counties --year "$(year)"
 
 revision: ## Draft a migration from model changes (make revision m="add table")
 	$(PIPELINES) sh -c 'cd /app/models && alembic revision --autogenerate -m "$(m)"'

@@ -9,6 +9,11 @@ class PipelinesSettings(BaseSettings):
     # Where the layers' CSV files are, and where Alembic is run from.
     data_dir: Path = Path("/data")
     models_dir: str = "/app/models"
+    # Where downloaded files (the TIGER/Line zips) are kept, so they are fetched only once.
+    downloads_dir: Path = Path("/data/downloads")
+
+    # The Census Bureau's TIGER/Line files: TIGER<year>/ under this address.
+    tiger_url: str = "https://www2.census.gov/geo/tiger"
 
     # GeoServer's REST API, and the workspace the layers are published in.
     geoserver_url: str = "http://geoserver:8080/geoserver"

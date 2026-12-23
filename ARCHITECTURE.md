@@ -51,7 +51,7 @@ models/             shared Python package
   src/healthgps/models/
     tables/           one file per table, holding only its declaration
                       (managed_layer.py, managed_layer_source.py), and base.py
-                      (naming convention)
+                      (naming convention); tiger/ holds the TIGER background tables
     utils/            layer.py builds a layer's data table from its row and checks
                       names and sources; db.py makes database connections
 api/                FastAPI application
@@ -59,9 +59,11 @@ api/                FastAPI application
     routes/           one file per group of routes: layers.py, features.py, geocode.py, admin.py
     main.py, schemas.py, auth.py, tasks.py (queues worker tasks)
 pipelines/          the worker
-  src/healthgps/pipelines/  tasks.py, load.py (CSV loader), geoserver.py (publisher)
+  src/healthgps/pipelines/  tasks.py, load.py (CSV loader), geoserver.py (publisher),
+                            tiger.py (TIGER/Line downloader and loader)
 ui/                 React application
-data/               CSV files; data/uploads/ holds the ones uploaded through the API
+data/               CSV files; data/uploads/ holds the ones uploaded through the API,
+                      data/downloads/ the files the worker downloads (not in git)
 ```
 
 ## Layers
@@ -146,6 +148,38 @@ columns and says where its shapes are.
 GeoServer reads data live, so loading or removing a source needs no re-publish. A change
 to a layer's title, style or access does.
 
+## Background tables
+
+Background tables hold reference data that the app loads itself, rather than an admin
+uploading it. They are ordinary tables, with a model class and a migration, and they are
+not map layers: they have no row in `managed_layers` and nothing publishes them to
+GeoServer. A managed layer's name may not be one of theirs (`check_layer_names()` refuses
+the names of every table in `Base.metadata`).
+
+The first are the Census Bureau's TIGER/Line boundaries, one table per level:
+
+| Table | Key | Columns | File |
+|---|---|---|---|
+| `tiger_states` | `year`, `geoid` | `statefp`, `stusps`, `name`, `region`, `division`, `aland`, `awater`, `geom` | `tl_<year>_us_state.zip` |
+| `tiger_counties` | `year`, `geoid` | `statefp`, `countyfp`, `name`, `namelsad`, `aland`, `awater`, `geom` | `tl_<year>_us_county.zip` |
+
+Apart from `year` and `geom`, a table's columns are the file's fields in lowercase, so the
+loader needs no mapping. `geom` is a multi-polygon in EPSG:4326; the files are in NAD83
+(EPSG:4269) and the loader converts them.
+
+Each level has its own worker task, `load_tiger_states` and `load_tiger_counties`, taking a
+year. A task:
+
+1. Does nothing if its table already has rows for that year. Several years can sit side by
+   side; reloading one means deleting its rows first.
+2. Downloads the level's national zip from `www2.census.gov` into
+   `data/downloads/tiger/<year>/`, unless it is there already.
+3. Reads the shapefile straight from the zip (with `pyshp`) and loads every row in one
+   transaction.
+
+Because each level is its own task, two workers can load two levels at once. Each task
+holds a lock named after its level, so two jobs for the same level never run together.
+
 ## Address search
 
 `GET /api/geocode?q=` turns text into places. The API asks Nominatim (`geocoder_url` in
@@ -167,13 +201,15 @@ queue is a set of tables in Postgres, so there is no separate message broker.
 - **Tasks** (`pipelines/src/healthgps/pipelines/tasks.py`): `add_layer` creates a new
   layer's table and publishes it; `load_source` loads one source; `delete_source` and
   `delete_layer` remove one. `publish_layer` and `load_csv` redo a step for one layer or
-  all.
+  all. `load_tiger_states` and `load_tiger_counties` load a year of
+  [background tables](#background-tables).
 - **`startup`** runs every time the worker starts: apply migrations, publish every
   layer, load every source that has never been loaded. It is safe to repeat, and it is the
   safety net for a job lost to a crash. A layer or source that fails does not hold up the
   others.
 - **Failures** are written to the `status` of the layer or source concerned, where the
-  Layers page shows them.
+  Layers page shows them. The TIGER tasks have no layer or source: their failures are in
+  the job's status and the worker's log.
 
 ## Sign-in and access
 

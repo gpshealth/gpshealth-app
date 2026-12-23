@@ -177,6 +177,19 @@ make delete-layer layer=surgeons   # remove the layer, its table and its sources
 
 Deleting removes uploaded files with it. A CSV you placed in `data/` yourself is kept.
 
+## Census boundaries (TIGER)
+
+The app can load the Census Bureau's TIGER/Line state and county boundaries into the
+`tiger_states` and `tiger_counties` tables, for use as reference data:
+
+```sh
+make tiger year=2026
+```
+
+It downloads the national files (about 90 MB) into `data/downloads/tiger/2026/` and loads
+them. Running it again does nothing for a year already loaded. These tables are not map
+layers. See [ARCHITECTURE.md](ARCHITECTURE.md#background-tables).
+
 ## Sign-in
 
 The map and its public layers need no account. To sign in, click the account icon in the
@@ -234,7 +247,8 @@ work in any tool.
 ## Start over
 
 `make reset` deletes the database and GeoServer volumes; `make init` rebuilds them. Files
-in `data/`, including uploads, are kept.
+in `data/`, including uploads and downloads, are kept. The TIGER tables are emptied with
+the database; `make tiger year=<year>` reloads them from the files already downloaded.
 
 ## TODOs
 - [ ] Enable time-series analytics
