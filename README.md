@@ -166,7 +166,7 @@ make layers                        # the layers
 make sources                       # their sources, with ids
 
 make psql
-# update layers set color = '#2ca02c', is_public = false where name = 'surgeons';
+# update managed_layers set color = '#2ca02c', is_public = false where name = 'surgeons';
 make publish layer=surgeons        # a change to title, style or access needs a re-publish
 
 make load-source source=3          # reload one source's CSV
