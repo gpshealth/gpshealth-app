@@ -24,7 +24,7 @@ How HealthGPS is put together, and why. For commands and rules see
 |---|---|
 | `proxy` | nginx: the one address the browser uses (`PUBLIC_URL`), over HTTPS with the certificate in `proxy/certs/`; plain HTTP only redirects there. Sends `/api`, `/geoserver` and `/auth` to those services and everything else to the UI, without rewriting the paths. The other services publish no ports of their own, except the database. |
 | `ui` | React and MapLibre, on the Vite dev server. Its dev server also proxies `/api` and `/geoserver`, for when it is reached without the proxy. |
-| `api` | FastAPI, everything under `/api`. Lists layers, finds features at a location, and takes an admin's requests to add or delete layers and their sources. |
+| `api` | FastAPI, everything under `/api`. Lists layers, finds features at a location, searches addresses (through Nominatim), and takes an admin's requests to add or delete layers and their sources. |
 | `pipelines` | Background worker. Creates and fills data tables, and configures GeoServer. |
 | `db` | Postgres with PostGIS. Holds the layers, their data, and the worker's job queue. |
 | `geoserver` | Serves data tables as map images (WMS) and features (WFS), to the UI and to desktop GIS tools. |
@@ -54,7 +54,7 @@ models/             shared Python package
                       names and sources; db.py makes database connections
 api/                FastAPI application
   src/healthgps/api/
-    routes/           one file per group of routes: layers.py, features.py, admin.py
+    routes/           one file per group of routes: layers.py, features.py, geocode.py, admin.py
     main.py, schemas.py, auth.py, tasks.py (queues worker tasks)
 pipelines/          the worker
   src/healthgps/pipelines/  tasks.py, load.py (CSV loader), geoserver.py (publisher)
@@ -143,6 +143,15 @@ columns and says where its shapes are.
 
 GeoServer reads data live, so loading or removing a source needs no re-publish. A change
 to a layer's title, style or access does.
+
+## Address search
+
+`GET /api/geocode?q=` turns text into places. The API asks Nominatim (`geocoder_url` in
+`settings.py`) and returns up to five matches with a label, coordinates and a bounding box.
+The browser asks only the API, never Nominatim, so the provider can change in one place and
+the user's browser does not reveal their searches to it. The public server asks for at most
+one request a second, so the route runs one search at a time and waits between them. The
+search text is not logged or stored.
 
 ## The worker
 

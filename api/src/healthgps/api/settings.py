@@ -21,6 +21,11 @@ class ApiSettings(BaseSettings):
     # construct the `wms_layer` property of each layer, e.g. "healthgps:efos".
     geoserver_workspace: str = "healthgps"
 
+    # The address search provider, in Nominatim's search format. The public server allows
+    # about one request a second and asks clients to say who they are in the User-Agent.
+    geocoder_url: str = "https://nominatim.openstreetmap.org/search"
+    geocoder_user_agent: str = "healthgps-app"
+
     # Where the layers' CSV files are. Uploaded files go in its `uploads` folder, the only
     # part the API may write to. The worker reads them from the same place.
     data_dir: Path = Path("/data")

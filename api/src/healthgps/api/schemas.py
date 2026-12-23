@@ -37,6 +37,16 @@ class Layer(BaseModel):
     wms_layer: str
 
 
+class GeocodeResult(BaseModel):
+    """A place found by the address search."""
+
+    label: str
+    lon: float
+    lat: float
+    # [west, south, east, north], so the map can fit the place. None for a bare point.
+    bbox: list[float] | None = None
+
+
 class ManagedSource(BaseModel):
     """A row of the layer_sources table: one CSV file loaded into a layer."""
 
