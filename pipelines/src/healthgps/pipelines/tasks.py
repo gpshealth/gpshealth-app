@@ -6,16 +6,16 @@ triggered by hand:
     python -m healthgps.pipelines trigger <task> [--layer NAME] [--source ID]
 
 or from the Makefile (`make init`, `make load`, `make publish`, `make add-layer`,
-`make delete-layer`, `make load-source`, `make delete-source`).
+`make delete-layer`, `make load-source`, `make delete-source`, `make tiger`).
 """
 
 import logging
 import subprocess
 from datetime import UTC, datetime
 
-from healthgps.models import Layer, LayerSource, generate_layer_table
+from healthgps.models import ManagedLayer, ManagedLayerSource, generate_layer_table
 from healthgps.models.utils.db import make_engine
-from healthgps.pipelines import geoserver, load
+from healthgps.pipelines import geoserver, load, tiger
 from healthgps.pipelines.app import app
 from healthgps.pipelines.settings import pipelines_settings
 from sqlalchemy import delete, func, select
@@ -35,26 +35,28 @@ def migrate() -> None:
 
 def layer_names(only: str | None = None) -> list[str]:
     with Session(engine) as session:
-        query = select(Layer.name).order_by(Layer.name)
+        query = select(ManagedLayer.name).order_by(ManagedLayer.name)
         if only:
-            query = query.where(Layer.name == only)
+            query = query.where(ManagedLayer.name == only)
         names = list(session.scalars(query))
     if only and not names:
-        raise KeyError(f"no layer named {only!r} in the layers table")
+        raise KeyError(f"no layer named {only!r} in the managed_layers table")
     return names
 
 
 def source_ids(layer: str | None = None, never_loaded: bool = False) -> list[int]:
     with Session(engine) as session:
-        query = select(LayerSource.id).order_by(LayerSource.id)
+        query = select(ManagedLayerSource.id).order_by(ManagedLayerSource.id)
         if layer:
-            query = query.where(LayerSource.layer == layer)
+            query = query.where(ManagedLayerSource.layer == layer)
         if never_loaded:
-            query = query.where(LayerSource.loaded_at.is_(None))
+            query = query.where(ManagedLayerSource.loaded_at.is_(None))
         return list(session.scalars(query))
 
 
-def record_failure(row: type[Layer] | type[LayerSource], key: str | int, error: Exception) -> None:
+def record_failure(
+    row: type[ManagedLayer] | type[ManagedLayerSource], key: str | int, error: Exception
+) -> None:
     """Write why a step failed to the layer's or source's status, where the admin page
     shows it."""
     message = str(error).strip()
@@ -66,7 +68,7 @@ def record_failure(row: type[Layer] | type[LayerSource], key: str | int, error: 
             session.commit()
 
 
-def count_rows(session: Session, layer: Layer) -> None:
+def count_rows(session: Session, layer: ManagedLayer) -> None:
     """Record how many rows the layer's data table holds, over all its sources."""
     table = generate_layer_table(layer)
     layer.row_count = session.scalar(select(func.count()).select_from(table))
@@ -84,14 +86,14 @@ def publish_one(name: str) -> None:
     layer, then record when on the layer."""
     try:
         with Session(engine) as session:
-            layer = session.get_one(Layer, name)
+            layer = session.get_one(ManagedLayer, name)
             generate_layer_table(layer).create(engine, checkfirst=True)
             geoserver.publish_layer(layer)
             layer.published_at = datetime.now(UTC)
             layer.status = "ready"
             session.commit()
     except Exception as error:
-        record_failure(Layer, name, error)
+        record_failure(ManagedLayer, name, error)
         raise
 
 
@@ -100,8 +102,8 @@ def load_one(source_id: int) -> None:
     source and the new total on the layer."""
     try:
         with Session(engine) as session:
-            source = session.get_one(LayerSource, source_id)
-            layer = session.get_one(Layer, source.layer)
+            source = session.get_one(ManagedLayerSource, source_id)
+            layer = session.get_one(ManagedLayer, source.layer)
             generate_layer_table(layer).create(engine, checkfirst=True)
             source.row_count = load.load_source(layer, source)
             source.loaded_at = datetime.now(UTC)
@@ -109,7 +111,7 @@ def load_one(source_id: int) -> None:
             count_rows(session, layer)
             session.commit()
     except Exception as error:
-        record_failure(LayerSource, source_id, error)
+        record_failure(ManagedLayerSource, source_id, error)
         raise
 
 
@@ -117,8 +119,8 @@ def delete_source_one(source_id: int) -> None:
     """Remove one source: its rows in the data table, its uploaded file and its own row."""
     try:
         with Session(engine) as session:
-            source = session.get_one(LayerSource, source_id)
-            layer = session.get_one(Layer, source.layer)
+            source = session.get_one(ManagedLayerSource, source_id)
+            layer = session.get_one(ManagedLayer, source.layer)
             table = generate_layer_table(layer)
             csv = source.csv
             session.execute(delete(table).where(table.c.source_id == source_id))
@@ -127,7 +129,7 @@ def delete_source_one(source_id: int) -> None:
             session.commit()
             remove_upload(csv)
     except Exception as error:
-        record_failure(LayerSource, source_id, error)
+        record_failure(ManagedLayerSource, source_id, error)
         raise
     logger.info("deleted source %s of layer %s", source_id, layer.name)
 
@@ -138,7 +140,7 @@ def delete_one(name: str) -> None:
     already, so a failed delete can be re-run."""
     try:
         with Session(engine) as session:
-            layer = session.get_one(Layer, name)
+            layer = session.get_one(ManagedLayer, name)
             try:
                 table = generate_layer_table(layer)
             except ValueError:
@@ -147,14 +149,16 @@ def delete_one(name: str) -> None:
             if table is not None:
                 geoserver.unpublish_layer(name)
                 table.drop(engine, checkfirst=True)
-            files = session.scalars(select(LayerSource.csv).where(LayerSource.layer == name)).all()
+            files = session.scalars(
+                select(ManagedLayerSource.csv).where(ManagedLayerSource.layer == name)
+            ).all()
             # Deleting the layer's row deletes its sources' rows with it.
             session.delete(layer)
             session.commit()
             for csv in files:
                 remove_upload(csv)
     except Exception as error:
-        record_failure(Layer, name, error)
+        record_failure(ManagedLayer, name, error)
         raise
     logger.info("deleted layer %s", name)
 
@@ -228,6 +232,24 @@ def delete_source(source: int) -> None:
     delete_source_one(source)
 
 
+# One task per TIGER layer, so they can be loaded side by side. They are async, so they
+# leave the worker's event loop free. The lock keeps two jobs for the same layer from
+# running at once. A failure has no managed layer or source to record it on: it is in
+# the job's status and the worker's log.
+
+
+@app.task(queue="default", lock="tiger_state")
+async def load_tiger_states(year: int) -> None:
+    """Download and load the TIGER/Line states for a year, unless already loaded."""
+    await tiger.load("state", year)
+
+
+@app.task(queue="default", lock="tiger_county")
+async def load_tiger_counties(year: int) -> None:
+    """Download and load the TIGER/Line counties for a year, unless already loaded."""
+    await tiger.load("county", year)
+
+
 @app.periodic(cron="0 * * * *")
 @app.task(queue="default")
 async def heartbeat(timestamp: int) -> None:
@@ -245,7 +267,11 @@ TRIGGERABLE = {
     "load_source": load_source,
     "load_csv": load_csv,
     "delete_source": delete_source,
+    "load_tiger_states": load_tiger_states,
+    "load_tiger_counties": load_tiger_counties,
 }
 # Tasks that work on exactly one layer or one source, so they need its name or id.
 NEED_A_LAYER = {"add_layer", "delete_layer"}
 NEED_A_SOURCE = {"load_source", "delete_source"}
+# Tasks that load one TIGER year, so they need the year.
+NEED_A_YEAR = {"load_tiger_states", "load_tiger_counties"}

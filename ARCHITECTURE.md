@@ -50,7 +50,8 @@ models/             shared Python package
   alembic/            migrations
   src/healthgps/models/
     tables/           one file per table, holding only its declaration
-                      (layer.py, layer_source.py), and base.py (naming convention)
+                      (managed_layer.py, managed_layer_source.py), and base.py
+                      (naming convention); tiger/ holds the TIGER background tables
     utils/            layer.py builds a layer's data table from its row and checks
                       names and sources; db.py makes database connections
 api/                FastAPI application
@@ -58,18 +59,20 @@ api/                FastAPI application
     routes/           one file per group of routes: layers.py, features.py, geocode.py, admin.py
     main.py, schemas.py, auth.py, tasks.py (queues worker tasks)
 pipelines/          the worker
-  src/healthgps/pipelines/  tasks.py, load.py (CSV loader), geoserver.py (publisher)
+  src/healthgps/pipelines/  tasks.py, load.py (CSV loader), geoserver.py (publisher),
+                            tiger.py (TIGER/Line downloader and loader)
 ui/                 React application
-data/               CSV files; data/uploads/ holds the ones uploaded through the API
+data/               CSV files; data/uploads/ holds the ones uploaded through the API,
+                      data/downloads/ the files the worker downloads (not in git)
 ```
 
 ## Layers
 
 A layer is one dataset on the map. Three things share its name (for example `efos`): a row
-in the `layers` table, a data table, and a GeoServer layer. Its data comes from any number
-of sources, each a CSV file with a row in `layer_sources`.
+in the `managed_layers` table, a data table, and a GeoServer layer. Its data comes from any
+number of sources, each a CSV file with a row in `managed_layer_sources`.
 
-### The `layers` table
+### The `managed_layers` table
 
 One row per layer. It says what the layer is, not where its data comes from.
 
@@ -81,7 +84,7 @@ One row per layer. It says what the layer is, not where its data comes from.
 The geometry type and the columns are fixed when the layer is added, so the data table
 never changes shape.
 
-### The `layer_sources` table
+### The `managed_layer_sources` table
 
 One row per CSV file loaded into a layer. A layer has none, one or many.
 
@@ -99,7 +102,7 @@ Each layer's data table is built from its row by `generate_layer_table()`
 | Column | Type | From |
 |---|---|---|
 | `id` | bigint identity | generated |
-| `source_id` | bigint, indexed | the `layer_sources` row the data row came from |
+| `source_id` | bigint, indexed | the `managed_layer_sources` row the data row came from |
 | one per entry in the layer's `columns` | text | the CSV column the source maps to it |
 | `metric` | double precision | the source's metric column, if it has one |
 | `geom` | point, multi-line or multi-polygon, EPSG:4326, GiST-indexed | longitude and latitude, or a WKT column |
@@ -108,8 +111,8 @@ Lines and polygons are stored in their multi form so one file can mix single and
 shapes.
 
 Data tables have no model class and no migration. Alembic manages the fixed tables
-(`layers`, `layer_sources`) and does not see data tables. This is what lets a layer be
-added while the app is running, without a code change.
+(`managed_layers`, `managed_layer_sources`) and does not see data tables. This is what
+lets a layer be added while the app is running, without a code change.
 
 Because a layer's name and column names become SQL identifiers, `check_layer_names()`
 restricts them to lowercase letters, digits and underscores, and refuses the names of the
@@ -145,6 +148,52 @@ columns and says where its shapes are.
 GeoServer reads data live, so loading or removing a source needs no re-publish. A change
 to a layer's title, style or access does.
 
+## Background tables
+
+Background tables hold reference data that the app loads itself, rather than an admin
+uploading it. They are ordinary tables, with a model class and a migration, and they are
+not map layers: they have no row in `managed_layers` and nothing publishes them to
+GeoServer. A managed layer's name may not be one of theirs (`check_layer_names()` refuses
+the names of every table in `Base.metadata`).
+
+The first are the Census Bureau's TIGER/Line boundaries, one table per TIGER layer:
+
+| Table | Key | Columns | File |
+|---|---|---|---|
+| `tiger_states` | `year`, `geoid` | `statefp`, `stusps`, `name`, `region`, `division`, `aland`, `awater`, `geom` | `tl_<year>_us_state.zip` |
+| `tiger_counties` | `year`, `geoid` | `statefp`, `countyfp`, `name`, `namelsad`, `aland`, `awater`, `geom` | `tl_<year>_us_county.zip` |
+
+Apart from `year` and `geom`, a table's columns are the file's fields in lowercase, so the
+loader needs no mapping. `geom` is a multi-polygon in EPSG:4326; the files are in NAD83
+(EPSG:4269) and the loader converts them.
+
+`LAYERS` in `pipelines/src/healthgps/pipelines/tiger.py` gives each layer its table and
+its file under `TIGER<year>/`. A `*` in the file name means every matching file in that
+folder, which is how tracts and block groups will be loaded (one file per state).
+
+Each layer has its own worker task, `load_tiger_states` and `load_tiger_counties`, taking a
+year. A task:
+
+1. Does nothing if its table already has rows for that year. Several years can sit side by
+   side; reloading one means deleting its rows first.
+2. Downloads all the layer's file(s) from `www2.census.gov` into
+   `data/downloads/tiger/<year>/`, skipping any already there, `DOWNLOAD_CONCURRENCY` (4)
+   at a time. For a `*`, it reads the folder's listing to find the files. Nothing is
+   loaded until every file is there, so a failed download leaves the database untouched.
+3. Loads the files `UPLOAD_CONCURRENCY` (4) at a time, each on its own connection: it
+   reads the shapefile straight from its zip (with `pyshp`), copies the rows into that
+   connection's temporary table, and has PostGIS build the shapes into a staging table,
+   `_load_<table>` (unlogged, no indexes).
+4. Moves the staged rows into the real table in one transaction and drops the staging
+   table. If any file fails, the others are cancelled and the staging table is dropped, so
+   a year is loaded whole or not at all.
+
+The tasks are async: downloads (`httpx`) and database calls (`psycopg`) are awaited, and
+reading a shapefile, which has no async API, runs in a thread. Within one task, a `*`
+layer's files download several at a time. `make tiger` queues both tasks together, and the
+worker runs them side by side. Each task holds a lock named after its layer, so two jobs
+for the same layer never run together.
+
 ## Address search
 
 `GET /api/geocode?q=` turns text into places. The API asks Nominatim (`geocoder_url` in
@@ -166,13 +215,18 @@ queue is a set of tables in Postgres, so there is no separate message broker.
 - **Tasks** (`pipelines/src/healthgps/pipelines/tasks.py`): `add_layer` creates a new
   layer's table and publishes it; `load_source` loads one source; `delete_source` and
   `delete_layer` remove one. `publish_layer` and `load_csv` redo a step for one layer or
-  all.
+  all. `load_tiger_states` and `load_tiger_counties` load a year of
+  [background tables](#background-tables).
+- **Concurrency.** One worker runs up to `WORKER_CONCURRENCY` jobs at once (default 4).
+  A sync task runs in a thread; an async task runs on the worker's event loop, so it must
+  not make blocking calls. More workers add more.
 - **`startup`** runs every time the worker starts: apply migrations, publish every
   layer, load every source that has never been loaded. It is safe to repeat, and it is the
   safety net for a job lost to a crash. A layer or source that fails does not hold up the
   others.
 - **Failures** are written to the `status` of the layer or source concerned, where the
-  Layers page shows them.
+  Layers page shows them. The TIGER tasks have no layer or source: their failures are in
+  the job's status and the worker's log.
 
 ## Sign-in and access
 
@@ -252,7 +306,7 @@ console; otherwise the console's requests start being sent to sign in once the t
 - **The job queue is in Postgres.** One less service, and queuing a job can sit next to
   the database change that calls for it.
 - **GeoServer is configured only by the worker.** Its settings can be rebuilt from the
-  `layers` table at any time, and nothing depends on clicks in its admin console.
+  `managed_layers` table at any time, and nothing depends on clicks in its admin console.
 - **Sign-in is provider-neutral.** The UI and API speak OpenID Connect and hold no
   Keycloak-specific code, so another way of signing in (Microsoft, for example) is a
   Keycloak setting.

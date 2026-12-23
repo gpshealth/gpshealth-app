@@ -152,8 +152,8 @@ are skipped. The map shows the rest, across the United States.
 
 The same steps are available without the page: `POST /api/admin/managed-layers` and
 `POST /api/admin/managed-layers/<name>/sources` (see `NewLayer` and `NewSource` in the
-[API docs](https://localhost/api/docs)), or rows inserted into `layers` and
-`layer_sources` followed by `make add-layer` and `make load-source`.
+[API docs](https://localhost/api/docs)), or rows inserted into `managed_layers` and
+`managed_layer_sources` followed by `make add-layer` and `make load-source`.
 
 ### Change or delete
 
@@ -166,7 +166,7 @@ make layers                        # the layers
 make sources                       # their sources, with ids
 
 make psql
-# update layers set color = '#2ca02c', is_public = false where name = 'surgeons';
+# update managed_layers set color = '#2ca02c', is_public = false where name = 'surgeons';
 make publish layer=surgeons        # a change to title, style or access needs a re-publish
 
 make load-source source=3          # reload one source's CSV
@@ -176,6 +176,19 @@ make delete-layer layer=surgeons   # remove the layer, its table and its sources
 ```
 
 Deleting removes uploaded files with it. A CSV you placed in `data/` yourself is kept.
+
+## Census boundaries (TIGER)
+
+The app can load the Census Bureau's TIGER/Line state and county boundaries into the
+`tiger_states` and `tiger_counties` tables, for use as reference data:
+
+```sh
+make tiger year=2026
+```
+
+It downloads the national files (about 90 MB) into `data/downloads/tiger/2026/` and loads
+them. Running it again does nothing for a year already loaded. These tables are not map
+layers. See [ARCHITECTURE.md](ARCHITECTURE.md#background-tables).
 
 ## Sign-in
 
@@ -234,7 +247,8 @@ work in any tool.
 ## Start over
 
 `make reset` deletes the database and GeoServer volumes; `make init` rebuilds them. Files
-in `data/`, including uploads, are kept.
+in `data/`, including uploads and downloads, are kept. The TIGER tables are emptied with
+the database; `make tiger year=<year>` reloads them from the files already downloaded.
 
 ## TODOs
 - [ ] Enable time-series analytics

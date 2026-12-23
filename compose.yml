@@ -47,8 +47,10 @@ x-python: &python
     - ./api:/app/api
     - ./pipelines:/app/pipelines
     - ./data:/data:ro
-    # The one writable part of ./data: CSV files uploaded from the admin page.
+    # The writable parts of ./data: CSV files uploaded from the admin page, and files the
+    # worker downloads (TIGER/Line zips).
     - ./data/uploads:/data/uploads
+    - ./data/downloads:/data/downloads
 
 services:
   # The one address the browser uses: /api, /geoserver and /auth go to those services,
@@ -124,6 +126,11 @@ services:
   # Background worker: runs triggered tasks (load a CSV, publish a layer) and scheduled ones.
   pipelines:
     <<: *python
+    environment:
+      # Listed again: a service's own environment replaces the one from x-python.
+      <<: [*postgres-env, *geoserver-env, *auth-env]
+      # How many jobs this worker runs at once.
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-4}
     # Reuses the image built by `api` (two services building the same tag at once collide).
     pull_policy: never
     command: python -m healthgps.pipelines worker

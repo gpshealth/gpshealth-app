@@ -1,4 +1,4 @@
-"""The `layer_sources` table: the files a layer's data comes from.
+"""The `managed_layer_sources` table: the files a layer's data comes from.
 
 A layer has any number of sources. Each is one CSV file, with its own account of which
 of its columns fill the layer's data table. The pipelines load them one at a time.
@@ -12,15 +12,15 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 
-class LayerSource(Base):
+class ManagedLayerSource(Base):
     """One CSV file loaded into a layer's data table. Rows in the data table carry this
     row's id as their source_id."""
 
-    __tablename__ = "layer_sources"
+    __tablename__ = "managed_layer_sources"
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     layer: Mapped[str] = mapped_column(
-        Text, ForeignKey("layers.name", ondelete="CASCADE"), index=True
+        Text, ForeignKey("managed_layers.name", ondelete="CASCADE"), index=True
     )
 
     # The file, in ./data, and which of its columns to use.

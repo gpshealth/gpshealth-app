@@ -48,7 +48,7 @@ class GeocodeResult(BaseModel):
 
 
 class ManagedSource(BaseModel):
-    """A row of the layer_sources table: one CSV file loaded into a layer."""
+    """A row of the managed_layer_sources table: one CSV file loaded into a layer."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -67,7 +67,7 @@ class ManagedSource(BaseModel):
 
 
 class ManagedLayer(BaseModel):
-    """A row of the layers table, with its sources, for the admin screen."""
+    """A row of the managed_layers table, with its sources, for the admin screen."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -86,7 +86,7 @@ class ManagedLayer(BaseModel):
     status: str
     row_count: int | None
     published_at: datetime | None
-    # Not on the layer's row: the route fills these in from layer_sources.
+    # Not on the layer's row: the route fills these in from managed_layer_sources.
     sources: list[ManagedSource] = []
 
 

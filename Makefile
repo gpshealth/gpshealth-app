@@ -1,4 +1,4 @@
-.PHONY: help init up dev cert down reset ps logs migrate load publish add-layer delete-layer load-source delete-source layers sources revision check-migrations psql lock
+.PHONY: help init up dev cert down reset ps logs migrate load publish add-layer delete-layer load-source delete-source tiger layers sources revision check-migrations psql lock
 
 # Docker attaches build provenance by default, which gives every rebuild a new image ID and
 # makes `up --build` restart containers that have not changed. Turning it off keeps IDs stable.
@@ -63,17 +63,24 @@ load-source: ## Load one source's CSV into its layer (make load-source source=3)
 delete-source: ## DELETE one source: its rows, uploaded file and row (make delete-source source=3)
 	$(PIPELINES) python -m healthgps.pipelines trigger delete_source --source "$(source)"
 
+# The two loads are queued together, so the worker can run them at the same time. Fails if
+# either fails.
+tiger: ## Download and load TIGER/Line states and counties for a year, once (make tiger year=2026)
+	$(PIPELINES) python -m healthgps.pipelines trigger load_tiger_states --year "$(year)" & states=$$!; \
+	$(PIPELINES) python -m healthgps.pipelines trigger load_tiger_counties --year "$(year)"; counties=$$?; \
+	wait $$states && exit $$counties
+
 revision: ## Draft a migration from model changes (make revision m="add table")
 	$(PIPELINES) sh -c 'cd /app/models && alembic revision --autogenerate -m "$(m)"'
 
 check-migrations: ## Fail if the models and the migrations have drifted apart
 	$(PIPELINES) sh -c 'cd /app/models && alembic check'
 
-layers: ## Show the layers table
-	docker compose exec -T db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -c "select name, title, is_public, geometry_type, columns, status, row_count, published_at from layers order by name"'
+layers: ## Show the managed_layers table
+	docker compose exec -T db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -c "select name, title, is_public, geometry_type, columns, status, row_count, published_at from managed_layers order by name"'
 
-sources: ## Show the layer_sources table
-	docker compose exec -T db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -c "select id, layer, csv, mapping, status, row_count, loaded_at from layer_sources order by id"'
+sources: ## Show the managed_layer_sources table
+	docker compose exec -T db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -c "select id, layer, csv, mapping, status, row_count, loaded_at from managed_layer_sources order by id"'
 
 psql: ## Open a SQL shell
 	docker compose exec db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'

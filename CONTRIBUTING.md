@@ -22,6 +22,8 @@ Python environment, so do not `pip install` on the host.
 - `make delete-layer layer=<name>`: remove a layer's GeoServer layer, data table, sources
   and row.
 - `make load-source source=<id>`, `make delete-source source=<id>`: load or remove one source.
+- `make tiger year=<year>`: download and load the TIGER/Line states and counties for a
+  year, unless already loaded.
 - `make layers`, `make sources` (print the two tables), `make psql` (SQL shell)
 - `make lock`: regenerate `uv.lock`.
 - UI checks: `docker compose run --rm ui npm run typecheck` and `npm run build`. (`make up`
@@ -37,7 +39,7 @@ after changing `pipelines/` or `models/`.
 
 ## Rules
 
-**Keep it plain.** This is boilerplate. Name things after what they are (`layers`,
+**Keep it plain.** This is boilerplate. Name things after what they are (`managed_layers`,
 `load.py`, `add_layer`), and do not add abstractions, schemas or services for needs that
 do not exist yet. Raise those for discussion first. Do not add a new service (broker,
 cache, proxy) without asking.
@@ -74,6 +76,12 @@ cache, proxy) without asking.
 - **GeoServer is configured only by the worker's tasks.** Do not click changes into its
   admin console; they are lost on `make reset`.
 - **A task that fails writes why to the `status`** of the layer or source it was working on.
+  (The TIGER tasks work on neither; theirs is in the job's status and the log.)
+- **A background table is loaded once per year.** Its task skips a year that already has
+  rows, and keeps downloaded files in `data/downloads/` so they are fetched only once.
+- **Background table tasks are async and make no blocking calls.** Use `httpx` and
+  psycopg's async connection, and run a library with no async API (such as `pyshp`) in
+  `asyncio.to_thread`.
 - **Setup steps belong in the `startup` task,** not in `compose.yml` as one-shot services.
 
 ### API
@@ -113,13 +121,21 @@ No secrets in git. The defaults in `compose.yml` and `.env.example` are for loca
 
 ## How to
 
-**Change the `layers` or `layer_sources` table.** Edit its file in `tables/`, run `make revision m="..."`, read
-the generated migration in `models/alembic/versions/`, then `make migrate` and
-`make check-migrations`. If the API returns the column, add it to `schemas.py` and
-`ui/src/api.ts`.
+**Change the `managed_layers` or `managed_layer_sources` table.** Edit its file in
+`tables/`, run `make revision m="..."`, read the generated migration in
+`models/alembic/versions/`, then `make migrate` and `make check-migrations`. If the API
+returns the column, add it to `schemas.py` and `ui/src/api.ts`.
 
 **Add a table.** Add a file for it in `tables/`, import it in `tables/__init__.py`, then
 make the migration as above.
+
+**Add a TIGER layer** (tracts, block groups). Add a file for its table in
+`tables/tiger/`, naming its columns after the files' fields in lowercase, and import it in
+`tables/tiger/__init__.py` and `tables/__init__.py`. Make the migration as above. Add the
+layer to `LAYERS` in `pipelines/src/healthgps/pipelines/tiger.py`, with a `*` in the file
+name when it comes one file per state (`TRACT/tl_{year}_*_tract.zip`). Add an async task
+for it in `tasks.py` (with its own lock), to `TRIGGERABLE` and `NEED_A_YEAR`, and to
+`make tiger`.
 
 **Add a route.** Add it to the file for its group in `api/src/healthgps/api/routes/`
 (`layers.py`, `features.py`, `admin.py`). For a new group, add a file with its own
