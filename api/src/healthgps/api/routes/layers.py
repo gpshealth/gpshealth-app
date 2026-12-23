@@ -5,7 +5,7 @@ from healthgps.api.auth import OptionalUser
 from healthgps.api.db import Session
 from healthgps.api.schemas import Layer
 from healthgps.api.settings import api_settings
-from healthgps.models import Layer as LayerRow
+from healthgps.models import ManagedLayer as LayerRow
 from sqlalchemy import select
 
 router = APIRouter()

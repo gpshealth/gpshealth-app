@@ -50,7 +50,8 @@ models/             shared Python package
   alembic/            migrations
   src/healthgps/models/
     tables/           one file per table, holding only its declaration
-                      (layer.py, layer_source.py), and base.py (naming convention)
+                      (managed_layer.py, managed_layer_source.py), and base.py
+                      (naming convention)
     utils/            layer.py builds a layer's data table from its row and checks
                       names and sources; db.py makes database connections
 api/                FastAPI application
@@ -66,10 +67,10 @@ data/               CSV files; data/uploads/ holds the ones uploaded through the
 ## Layers
 
 A layer is one dataset on the map. Three things share its name (for example `efos`): a row
-in the `layers` table, a data table, and a GeoServer layer. Its data comes from any number
-of sources, each a CSV file with a row in `layer_sources`.
+in the `managed_layers` table, a data table, and a GeoServer layer. Its data comes from any
+number of sources, each a CSV file with a row in `managed_layer_sources`.
 
-### The `layers` table
+### The `managed_layers` table
 
 One row per layer. It says what the layer is, not where its data comes from.
 
@@ -81,7 +82,7 @@ One row per layer. It says what the layer is, not where its data comes from.
 The geometry type and the columns are fixed when the layer is added, so the data table
 never changes shape.
 
-### The `layer_sources` table
+### The `managed_layer_sources` table
 
 One row per CSV file loaded into a layer. A layer has none, one or many.
 
@@ -99,7 +100,7 @@ Each layer's data table is built from its row by `generate_layer_table()`
 | Column | Type | From |
 |---|---|---|
 | `id` | bigint identity | generated |
-| `source_id` | bigint, indexed | the `layer_sources` row the data row came from |
+| `source_id` | bigint, indexed | the `managed_layer_sources` row the data row came from |
 | one per entry in the layer's `columns` | text | the CSV column the source maps to it |
 | `metric` | double precision | the source's metric column, if it has one |
 | `geom` | point, multi-line or multi-polygon, EPSG:4326, GiST-indexed | longitude and latitude, or a WKT column |
@@ -108,8 +109,8 @@ Lines and polygons are stored in their multi form so one file can mix single and
 shapes.
 
 Data tables have no model class and no migration. Alembic manages the fixed tables
-(`layers`, `layer_sources`) and does not see data tables. This is what lets a layer be
-added while the app is running, without a code change.
+(`managed_layers`, `managed_layer_sources`) and does not see data tables. This is what
+lets a layer be added while the app is running, without a code change.
 
 Because a layer's name and column names become SQL identifiers, `check_layer_names()`
 restricts them to lowercase letters, digits and underscores, and refuses the names of the
@@ -252,7 +253,7 @@ console; otherwise the console's requests start being sent to sign in once the t
 - **The job queue is in Postgres.** One less service, and queuing a job can sit next to
   the database change that calls for it.
 - **GeoServer is configured only by the worker.** Its settings can be rebuilt from the
-  `layers` table at any time, and nothing depends on clicks in its admin console.
+  `managed_layers` table at any time, and nothing depends on clicks in its admin console.
 - **Sign-in is provider-neutral.** The UI and API speak OpenID Connect and hold no
   Keycloak-specific code, so another way of signing in (Microsoft, for example) is a
   Keycloak setting.

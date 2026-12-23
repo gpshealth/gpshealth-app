@@ -1,4 +1,4 @@
-"""A layer's data table, built from the layer's row in the `layers` table.
+"""A layer's data table, built from the layer's row in the `managed_layers` table.
 
 Data tables are not SQLAlchemy models and Alembic does not manage them. The pipelines
 create a layer's table when the layer is added, and fill it from the layer's sources.
@@ -7,11 +7,11 @@ create a layer's table when the layer is added, and fill it from the layer's sou
 import re
 
 from geoalchemy2 import Geometry
-from healthgps.models.tables import Layer, LayerSource
+from healthgps.models.tables import ManagedLayer, ManagedLayerSource
 from healthgps.models.tables.base import NAMING_CONVENTION, Base
 from sqlalchemy import BigInteger, Column, Double, Identity, Index, MetaData, Table, Text
 
-# layers.geometry_type -> the PostGIS type of the data table's geom column. Lines and
+# managed_layers.geometry_type -> the PostGIS type of the data table's geom column. Lines and
 # polygons are stored in their multi- form, so one file may mix single and multi shapes.
 GEOMETRY_TYPES = {"point": "POINT", "line": "MULTILINESTRING", "polygon": "MULTIPOLYGON"}
 
@@ -24,7 +24,7 @@ PLAIN_NAME = re.compile(r"[a-z][a-z0-9_]{0,49}")
 OTHER_TABLES = ("alembic_version", "spatial_ref_sys")
 
 
-def check_layer_names(layer: Layer) -> None:
+def check_layer_names(layer: ManagedLayer) -> None:
     """Raise ValueError unless the layer's name and its column names are safe to use as
     a table name and column names."""
     for name in [layer.name, *layer.columns]:
@@ -46,7 +46,7 @@ def check_layer_names(layer: Layer) -> None:
         raise ValueError(f"layer {layer.name}: that name belongs to one of the app's own tables")
 
 
-def check_source_columns(layer: Layer, source: LayerSource) -> None:
+def check_source_columns(layer: ManagedLayer, source: ManagedLayerSource) -> None:
     """Raise ValueError unless the source's settings fit its layer: it maps only to the
     layer's columns, and it says where each row's shape is."""
     unknown = sorted(set(source.mapping) - set(layer.columns))
@@ -57,7 +57,7 @@ def check_source_columns(layer: Layer, source: LayerSource) -> None:
         raise ValueError("set geometry (a WKT column), or longitude and latitude for a point layer")
 
 
-def generate_layer_table(layer: Layer) -> Table:
+def generate_layer_table(layer: ManagedLayer) -> Table:
     """The data table a layer draws from: an id, the source each row came from, one text
     column per entry in the layer's columns, a numeric metric, and the geometry."""
     check_layer_names(layer)
@@ -69,7 +69,7 @@ def generate_layer_table(layer: Layer) -> Table:
         # Its own MetaData, not Base.metadata, so Alembic never sees these tables.
         MetaData(naming_convention=NAMING_CONVENTION),
         Column("id", BigInteger, Identity(), primary_key=True),
-        # layer_sources.id. Lets one source be reloaded or removed without the others.
+        # managed_layer_sources.id. Lets one source be reloaded or removed without the others.
         Column("source_id", BigInteger, nullable=False),
         *(Column(name, Text) for name in layer.columns),
         Column("metric", Double),

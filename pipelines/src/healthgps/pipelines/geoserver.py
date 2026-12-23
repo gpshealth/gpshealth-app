@@ -16,7 +16,7 @@ import urllib.error
 import urllib.request
 from xml.sax.saxutils import escape
 
-from healthgps.models import Layer
+from healthgps.models import ManagedLayer
 from healthgps.pipelines.settings import pipelines_settings
 
 logger = logging.getLogger(__name__)
@@ -229,7 +229,7 @@ def _ensure_sign_in() -> None:
     _call("PUT", "/security/filterchain/default", chain, "application/xml")
 
 
-def _set_access(layer: Layer) -> None:
+def _set_access(layer: ManagedLayer) -> None:
     """A private layer gets a rule: only the signed-in roles may read it. A public layer
     has no rule, so GeoServer's default (anyone may read) applies. To anyone not allowed,
     GeoServer answers as if the layer did not exist."""
@@ -243,7 +243,7 @@ def _set_access(layer: Layer) -> None:
         _call("PUT", base, body)
 
 
-def _ensure_style(layer: Layer) -> None:
+def _ensure_style(layer: ManagedLayer) -> None:
     name = layer.name
     symbolizer = SYMBOLIZERS[layer.geometry_type].format(
         shape=escape(layer.shape), color=escape(layer.color), size=layer.size
@@ -257,7 +257,7 @@ def _ensure_style(layer: Layer) -> None:
         _call("POST", f"{base}?name={name}", sld, sld_type)
 
 
-def publish_layer(layer: Layer) -> str:
+def publish_layer(layer: ManagedLayer) -> str:
     """Create or update the GeoServer layer for this table. Returns its WMS name."""
     _wait_until_ready()
     _ensure_workspace()

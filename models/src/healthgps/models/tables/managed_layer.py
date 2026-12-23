@@ -1,6 +1,6 @@
-"""The `layers` table: what each map layer is and how it is drawn.
+"""The `managed_layers` table: what each managed map layer is and how it is drawn.
 
-A layer's data comes from its sources (`layer_source.py`), and is held in a data table
+A layer's data comes from its sources (`managed_layer_source.py`), and is held in a data table
 built from the layer's row by `generate_layer_table` in `../layer.py`. A layer and its
 data table share a name (for example `efos`).
 """
@@ -13,11 +13,11 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 
-class Layer(Base):
+class ManagedLayer(Base):
     """One map layer. Admins manage these rows; the pipelines write back the status
     columns at the bottom."""
 
-    __tablename__ = "layers"
+    __tablename__ = "managed_layers"
 
     # Also the name of the data table and of the GeoServer layer.
     name: Mapped[str] = mapped_column(Text, primary_key=True)

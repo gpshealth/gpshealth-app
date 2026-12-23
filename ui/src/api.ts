@@ -57,7 +57,7 @@ export interface Me {
   role: "researcher" | "admin";
 }
 
-/** A row of the layer_sources table: one CSV file loaded into a layer. */
+/** A row of the managed_layer_sources table: one CSV file loaded into a layer. */
 export interface ManagedSource {
   id: number;
   layer: string;
@@ -74,7 +74,7 @@ export interface ManagedSource {
   loaded_at: string | null;
 }
 
-/** A row of the layers table, with its sources, for the Layers page. */
+/** A row of the managed_layers table, with its sources, for the Layers page. */
 export interface ManagedLayer {
   name: string;
   title: string;
