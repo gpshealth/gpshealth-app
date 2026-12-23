@@ -232,21 +232,22 @@ def delete_source(source: int) -> None:
     delete_source_one(source)
 
 
-# One task per TIGER level, so several workers can load levels side by side. The lock
-# keeps two jobs for the same level from running at once. A failure has no layer or source
-# to record it on: it is in the job's status and the worker's log.
+# One task per TIGER layer, so they can be loaded side by side. They are async, so they
+# leave the worker's event loop free. The lock keeps two jobs for the same layer from
+# running at once. A failure has no managed layer or source to record it on: it is in
+# the job's status and the worker's log.
 
 
 @app.task(queue="default", lock="tiger_state")
-def load_tiger_states(year: int) -> None:
+async def load_tiger_states(year: int) -> None:
     """Download and load the TIGER/Line states for a year, unless already loaded."""
-    tiger.load("state", year)
+    await tiger.load("state", year)
 
 
 @app.task(queue="default", lock="tiger_county")
-def load_tiger_counties(year: int) -> None:
+async def load_tiger_counties(year: int) -> None:
     """Download and load the TIGER/Line counties for a year, unless already loaded."""
-    tiger.load("county", year)
+    await tiger.load("county", year)
 
 
 @app.periodic(cron="0 * * * *")

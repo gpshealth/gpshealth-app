@@ -3,6 +3,7 @@ import logging
 
 from healthgps.pipelines import tasks
 from healthgps.pipelines.app import app
+from healthgps.pipelines.settings import pipelines_settings
 
 logger = logging.getLogger(__name__)
 
@@ -43,8 +44,11 @@ async def run() -> None:
         await _ensure_queue_tables()
         # Run the startup pipeline once per worker start.
         await tasks.startup.defer_async()
-        logger.info("Pipelines worker started; startup task queued")
-        await app.run_worker_async()
+        logger.info(
+            "Pipelines worker started, running up to %d jobs at once; startup task queued",
+            pipelines_settings.worker_concurrency,
+        )
+        await app.run_worker_async(concurrency=pipelines_settings.worker_concurrency)
 
 
 async def trigger(task_name: str, arguments: dict, wait: bool, timeout: float = 900) -> bool:

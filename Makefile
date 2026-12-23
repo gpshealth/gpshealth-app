@@ -63,9 +63,12 @@ load-source: ## Load one source's CSV into its layer (make load-source source=3)
 delete-source: ## DELETE one source: its rows, uploaded file and row (make delete-source source=3)
 	$(PIPELINES) python -m healthgps.pipelines trigger delete_source --source "$(source)"
 
+# The two loads are queued together, so the worker can run them at the same time. Fails if
+# either fails.
 tiger: ## Download and load TIGER/Line states and counties for a year, once (make tiger year=2026)
-	$(PIPELINES) python -m healthgps.pipelines trigger load_tiger_states --year "$(year)"
-	$(PIPELINES) python -m healthgps.pipelines trigger load_tiger_counties --year "$(year)"
+	$(PIPELINES) python -m healthgps.pipelines trigger load_tiger_states --year "$(year)" & states=$$!; \
+	$(PIPELINES) python -m healthgps.pipelines trigger load_tiger_counties --year "$(year)"; counties=$$?; \
+	wait $$states && exit $$counties
 
 revision: ## Draft a migration from model changes (make revision m="add table")
 	$(PIPELINES) sh -c 'cd /app/models && alembic revision --autogenerate -m "$(m)"'

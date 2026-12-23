@@ -12,21 +12,24 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 
 class TigerState(Base):
-    """One state (or equivalent: DC, Puerto Rico, the island areas) in one TIGER year."""
+    """
+    One state (or equivalent: DC, Puerto Rico, the island areas),
+    valid for a given census year.
+
+    See https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html
+    for more details
+    """
 
     __tablename__ = "tiger_states"
     __table_args__ = (Index("ix_tiger_states_geom", "geom", postgresql_using="gist"),)
 
-    # The TIGER release the row came from. Several years can be loaded side by side.
     year: Mapped[int] = mapped_column(Integer, primary_key=True)
-    # The two-digit state FIPS code, e.g. "24" for Maryland.
     geoid: Mapped[str] = mapped_column(Text, primary_key=True)
     statefp: Mapped[str] = mapped_column(Text)
     stusps: Mapped[str] = mapped_column(Text)
     name: Mapped[str] = mapped_column(Text)
     region: Mapped[str] = mapped_column(Text)
     division: Mapped[str] = mapped_column(Text)
-    # Land and water area, in square metres.
     aland: Mapped[int] = mapped_column(BigInteger)
     awater: Mapped[int] = mapped_column(BigInteger)
     geom: Mapped[str] = mapped_column(

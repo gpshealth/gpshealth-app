@@ -9,6 +9,9 @@ class PipelinesSettings(BaseSettings):
     # Where the layers' CSV files are, and where Alembic is run from.
     data_dir: Path = Path("/data")
     models_dir: str = "/app/models"
+    # How many jobs one worker runs at once. Sync tasks run in threads, async ones on the
+    # event loop; either way, up to this many at a time.
+    worker_concurrency: int = 4
     # Where downloaded files (the TIGER/Line zips) are kept, so they are fetched only once.
     downloads_dir: Path = Path("/data/downloads")
 

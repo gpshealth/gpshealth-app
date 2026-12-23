@@ -79,6 +79,9 @@ cache, proxy) without asking.
   (The TIGER tasks work on neither; theirs is in the job's status and the log.)
 - **A background table is loaded once per year.** Its task skips a year that already has
   rows, and keeps downloaded files in `data/downloads/` so they are fetched only once.
+- **Background table tasks are async and make no blocking calls.** Use `httpx` and
+  psycopg's async connection, and run a library with no async API (such as `pyshp`) in
+  `asyncio.to_thread`.
 - **Setup steps belong in the `startup` task,** not in `compose.yml` as one-shot services.
 
 ### API
@@ -126,13 +129,13 @@ returns the column, add it to `schemas.py` and `ui/src/api.ts`.
 **Add a table.** Add a file for it in `tables/`, import it in `tables/__init__.py`, then
 make the migration as above.
 
-**Add a TIGER level** (tracts, block groups). Add a file for its table in
-`tables/tiger/`, naming its columns after the file's fields in lowercase, and import it in
+**Add a TIGER layer** (tracts, block groups). Add a file for its table in
+`tables/tiger/`, naming its columns after the files' fields in lowercase, and import it in
 `tables/tiger/__init__.py` and `tables/__init__.py`. Make the migration as above. Add the
-level to `LEVELS` in `pipelines/src/healthgps/pipelines/tiger.py`, add a task for it in
-`tasks.py` (with its own lock) and to `TRIGGERABLE` and `NEED_A_YEAR`, and to `make tiger`.
-Tracts and block groups come one file per state, so `LEVELS` will need more than one file
-per level for them.
+layer to `LAYERS` in `pipelines/src/healthgps/pipelines/tiger.py`, with a `*` in the file
+name when it comes one file per state (`TRACT/tl_{year}_*_tract.zip`). Add an async task
+for it in `tasks.py` (with its own lock), to `TRIGGERABLE` and `NEED_A_YEAR`, and to
+`make tiger`.
 
 **Add a route.** Add it to the file for its group in `api/src/healthgps/api/routes/`
 (`layers.py`, `features.py`, `admin.py`). For a new group, add a file with its own

@@ -62,11 +62,9 @@ def upgrade() -> None:
     op.create_geospatial_index(
         "ix_tiger_counties_geom", "tiger_counties", ["geom"], postgresql_using="gist"
     )
-    op.create_index("ix_tiger_counties_statefp", "tiger_counties", ["statefp"])
 
 
 def downgrade() -> None:
-    op.drop_index("ix_tiger_counties_statefp", table_name="tiger_counties")
     op.drop_geospatial_index(
         "ix_tiger_counties_geom",
         table_name="tiger_counties",

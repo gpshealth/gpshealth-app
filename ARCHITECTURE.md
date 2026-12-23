@@ -156,7 +156,7 @@ not map layers: they have no row in `managed_layers` and nothing publishes them 
 GeoServer. A managed layer's name may not be one of theirs (`check_layer_names()` refuses
 the names of every table in `Base.metadata`).
 
-The first are the Census Bureau's TIGER/Line boundaries, one table per level:
+The first are the Census Bureau's TIGER/Line boundaries, one table per TIGER layer:
 
 | Table | Key | Columns | File |
 |---|---|---|---|
@@ -167,18 +167,32 @@ Apart from `year` and `geom`, a table's columns are the file's fields in lowerca
 loader needs no mapping. `geom` is a multi-polygon in EPSG:4326; the files are in NAD83
 (EPSG:4269) and the loader converts them.
 
-Each level has its own worker task, `load_tiger_states` and `load_tiger_counties`, taking a
+`LAYERS` in `pipelines/src/healthgps/pipelines/tiger.py` gives each layer its table and
+its file under `TIGER<year>/`. A `*` in the file name means every matching file in that
+folder, which is how tracts and block groups will be loaded (one file per state).
+
+Each layer has its own worker task, `load_tiger_states` and `load_tiger_counties`, taking a
 year. A task:
 
 1. Does nothing if its table already has rows for that year. Several years can sit side by
    side; reloading one means deleting its rows first.
-2. Downloads the level's national zip from `www2.census.gov` into
-   `data/downloads/tiger/<year>/`, unless it is there already.
-3. Reads the shapefile straight from the zip (with `pyshp`) and loads every row in one
-   transaction.
+2. Downloads all the layer's file(s) from `www2.census.gov` into
+   `data/downloads/tiger/<year>/`, skipping any already there, `DOWNLOAD_CONCURRENCY` (4)
+   at a time. For a `*`, it reads the folder's listing to find the files. Nothing is
+   loaded until every file is there, so a failed download leaves the database untouched.
+3. Loads the files `UPLOAD_CONCURRENCY` (4) at a time, each on its own connection: it
+   reads the shapefile straight from its zip (with `pyshp`), copies the rows into that
+   connection's temporary table, and has PostGIS build the shapes into a staging table,
+   `_load_<table>` (unlogged, no indexes).
+4. Moves the staged rows into the real table in one transaction and drops the staging
+   table. If any file fails, the others are cancelled and the staging table is dropped, so
+   a year is loaded whole or not at all.
 
-Because each level is its own task, two workers can load two levels at once. Each task
-holds a lock named after its level, so two jobs for the same level never run together.
+The tasks are async: downloads (`httpx`) and database calls (`psycopg`) are awaited, and
+reading a shapefile, which has no async API, runs in a thread. Within one task, a `*`
+layer's files download several at a time. `make tiger` queues both tasks together, and the
+worker runs them side by side. Each task holds a lock named after its layer, so two jobs
+for the same layer never run together.
 
 ## Address search
 
@@ -203,6 +217,9 @@ queue is a set of tables in Postgres, so there is no separate message broker.
   `delete_layer` remove one. `publish_layer` and `load_csv` redo a step for one layer or
   all. `load_tiger_states` and `load_tiger_counties` load a year of
   [background tables](#background-tables).
+- **Concurrency.** One worker runs up to `WORKER_CONCURRENCY` jobs at once (default 4).
+  A sync task runs in a thread; an async task runs on the worker's event loop, so it must
+  not make blocking calls. More workers add more.
 - **`startup`** runs every time the worker starts: apply migrations, publish every
   layer, load every source that has never been loaded. It is safe to repeat, and it is the
   safety net for a job lost to a crash. A layer or source that fails does not hold up the
