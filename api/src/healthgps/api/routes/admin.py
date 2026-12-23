@@ -10,8 +10,8 @@ from healthgps.api.db import Session
 from healthgps.api.schemas import LayerChanges, ManagedLayer, ManagedSource, NewLayer, NewSource
 from healthgps.api.settings import api_settings
 from healthgps.api.tasks import queue_task
-from healthgps.models import Layer as LayerRow
-from healthgps.models import LayerSource as SourceRow
+from healthgps.models import ManagedLayer as LayerRow
+from healthgps.models import ManagedLayerSource as SourceRow
 from healthgps.models import check_layer_names, check_source_columns
 from pydantic import ValidationError
 from sqlalchemy import Text, cast, func, select

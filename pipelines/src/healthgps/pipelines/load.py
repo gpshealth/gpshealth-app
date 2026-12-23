@@ -9,7 +9,12 @@ import logging
 import sys
 
 import psycopg
-from healthgps.models import Layer, LayerSource, check_source_columns, generate_layer_table
+from healthgps.models import (
+    ManagedLayer,
+    ManagedLayerSource,
+    check_source_columns,
+    generate_layer_table,
+)
 from healthgps.models.utils.db import libpq_conninfo
 from healthgps.pipelines.settings import pipelines_settings
 
@@ -48,14 +53,14 @@ def _point(longitude: str | None, latitude: str | None) -> str | None:
     return f"POINT({x} {y})"
 
 
-def _csv_columns(source: LayerSource) -> list[str]:
+def _csv_columns(source: ManagedLayerSource) -> list[str]:
     """Every CSV column the source's settings name."""
     shape = [source.geometry] if source.geometry else [source.longitude, source.latitude]
     metric = [source.metric] if source.metric else []
     return [*source.mapping.values(), *shape, *metric]
 
 
-def load_source(layer: Layer, source: LayerSource) -> int:
+def load_source(layer: ManagedLayer, source: ManagedLayerSource) -> int:
     """Replace this source's rows in the layer's table with the rows of its CSV. Returns
     the number of rows loaded."""
     path = pipelines_settings.data_dir / source.csv

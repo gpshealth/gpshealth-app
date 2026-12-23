@@ -69,11 +69,11 @@ revision: ## Draft a migration from model changes (make revision m="add table")
 check-migrations: ## Fail if the models and the migrations have drifted apart
 	$(PIPELINES) sh -c 'cd /app/models && alembic check'
 
-layers: ## Show the layers table
-	docker compose exec -T db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -c "select name, title, is_public, geometry_type, columns, status, row_count, published_at from layers order by name"'
+layers: ## Show the managed_layers table
+	docker compose exec -T db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -c "select name, title, is_public, geometry_type, columns, status, row_count, published_at from managed_layers order by name"'
 
-sources: ## Show the layer_sources table
-	docker compose exec -T db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -c "select id, layer, csv, mapping, status, row_count, loaded_at from layer_sources order by id"'
+sources: ## Show the managed_layer_sources table
+	docker compose exec -T db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -c "select id, layer, csv, mapping, status, row_count, loaded_at from managed_layer_sources order by id"'
 
 psql: ## Open a SQL shell
 	docker compose exec db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'

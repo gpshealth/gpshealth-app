@@ -10,7 +10,7 @@ from healthgps.api.auth import OptionalUser
 from healthgps.api.constants import METERS_PER_DEGREE
 from healthgps.api.db import Session
 from healthgps.api.schemas import Feature, FeatureCollection, FeatureProperties
-from healthgps.models import Layer as LayerRow
+from healthgps.models import ManagedLayer as LayerRow
 from healthgps.models import generate_layer_table
 from sqlalchemy import cast, func, select
 

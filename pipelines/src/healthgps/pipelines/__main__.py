@@ -24,7 +24,9 @@ def main() -> None:
     trigger = commands.add_parser("trigger", help="Queue a task for the worker")
     trigger.add_argument("task", choices=sorted(tasks.TRIGGERABLE))
     trigger.add_argument("--layer", help="Layer name (default: all layers)")
-    trigger.add_argument("--source", type=int, help="Source id, from the layer_sources table")
+    trigger.add_argument(
+        "--source", type=int, help="Source id, from the managed_layer_sources table"
+    )
     trigger.add_argument("--no-wait", action="store_true", help="Return without waiting")
 
     args = parser.parse_args()

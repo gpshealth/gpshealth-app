@@ -37,7 +37,7 @@ after changing `pipelines/` or `models/`.
 
 ## Rules
 
-**Keep it plain.** This is boilerplate. Name things after what they are (`layers`,
+**Keep it plain.** This is boilerplate. Name things after what they are (`managed_layers`,
 `load.py`, `add_layer`), and do not add abstractions, schemas or services for needs that
 do not exist yet. Raise those for discussion first. Do not add a new service (broker,
 cache, proxy) without asking.
@@ -113,10 +113,10 @@ No secrets in git. The defaults in `compose.yml` and `.env.example` are for loca
 
 ## How to
 
-**Change the `layers` or `layer_sources` table.** Edit its file in `tables/`, run `make revision m="..."`, read
-the generated migration in `models/alembic/versions/`, then `make migrate` and
-`make check-migrations`. If the API returns the column, add it to `schemas.py` and
-`ui/src/api.ts`.
+**Change the `managed_layers` or `managed_layer_sources` table.** Edit its file in
+`tables/`, run `make revision m="..."`, read the generated migration in
+`models/alembic/versions/`, then `make migrate` and `make check-migrations`. If the API
+returns the column, add it to `schemas.py` and `ui/src/api.ts`.
 
 **Add a table.** Add a file for it in `tables/`, import it in `tables/__init__.py`, then
 make the migration as above.

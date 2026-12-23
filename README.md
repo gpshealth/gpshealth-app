@@ -152,8 +152,8 @@ are skipped. The map shows the rest, across the United States.
 
 The same steps are available without the page: `POST /api/admin/managed-layers` and
 `POST /api/admin/managed-layers/<name>/sources` (see `NewLayer` and `NewSource` in the
-[API docs](https://localhost/api/docs)), or rows inserted into `layers` and
-`layer_sources` followed by `make add-layer` and `make load-source`.
+[API docs](https://localhost/api/docs)), or rows inserted into `managed_layers` and
+`managed_layer_sources` followed by `make add-layer` and `make load-source`.
 
 ### Change or delete
 

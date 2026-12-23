@@ -6,8 +6,8 @@ source of truth; it is not repeated here.
 - @CONTRIBUTING.md has the commands, the rules and how to check a change. Its rules are
   binding.
 - [ARCHITECTURE.md](ARCHITECTURE.md) explains how the parts fit together and why. Read it
-  before any change that crosses services, touches the `layers` table or data tables, or
-  touches sign-in and access.
+  before any change that crosses services, touches the `managed_layers` table or data
+  tables, or touches sign-in and access.
 - [README.md](README.md) covers running and using the app.
 
 ## What Claude is used for here
