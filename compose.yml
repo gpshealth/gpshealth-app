@@ -132,6 +132,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
+        restart: true  # restart in case database healthcheck gives a false positive during startup
       api:
         condition: service_started
 
